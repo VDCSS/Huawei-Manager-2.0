@@ -168,7 +168,7 @@ class BasicConfigHandlers:
             plan = self.build_plan_from_ui()
             lines = plan.build_lines()
         except SdnValidationError as err:
-            _ui.write(self._state.output, f"x  Erro de validação: {err}", self._ctx.dispatch)
+            _ui.write(self._state.output, f"Erro: Erro de validação: {err}", self._ctx.dispatch)
             return
 
         secrets = plan.collect_secrets()
@@ -198,7 +198,7 @@ class BasicConfigHandlers:
         if not self._ctx.require_access("admin"):
             _ui.write(
                 self._state.output,
-                "x  Permissão negada: Configuração Básica exige papel admin.",
+                "Erro: Permissão negada: Configuração Básica exige papel admin.",
                 self._ctx.dispatch,
             )
             return
@@ -257,7 +257,7 @@ class BasicConfigHandlers:
             plan = self.build_plan_from_ui(is_switch=is_switch)
             lines = plan.build_lines(vrp_version=vrp_version)
         except SdnValidationError as err:
-            _ui.write(self._state.output, f"x  Erro de validação: {err}", self._ctx.dispatch)
+            _ui.write(self._state.output, f"Erro: Erro de validação: {err}", self._ctx.dispatch)
             return
 
         secrets = plan.collect_secrets()
@@ -342,7 +342,7 @@ class BasicConfigHandlers:
             self._ctx.sb.invalidate_connection()
             _ui.write(
                 self._state.output,
-                f"x  Snapshot pré-mudança falhou: {exc} — nada foi aplicado.",
+                f"Erro: Snapshot pré-mudança falhou: {exc} — nada foi aplicado.",
                 self._ctx.dispatch,
             )
             audit_config_op(
@@ -360,7 +360,7 @@ class BasicConfigHandlers:
             self._state.last_config_command = cmd
             _ui.write(
                 self._state.output,
-                f"x  Falha de comunicação SSH: {exc}",
+                f"Erro: Falha de comunicação SSH: {exc}",
                 self._ctx.dispatch,
             )
             audit_config_op(
@@ -409,7 +409,7 @@ class BasicConfigHandlers:
         if last_cmd is None:
             _ui.write(
                 self._state.output,
-                "x  Nenhum comando de configuração anterior aplicado nesta "
+                "Erro: Nenhum comando de configuração anterior aplicado nesta "
                 "aba para rollback.",
                 self._ctx.dispatch,
             )
@@ -425,7 +425,7 @@ class BasicConfigHandlers:
         except SdnError as err:
             _ui.write(
                 self._state.output,
-                f"x  Falha durante o rollback: {err}",
+                f"Erro: Falha durante o rollback: {err}",
                 self._ctx.dispatch,
             )
             return

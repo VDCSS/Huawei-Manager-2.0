@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QBoxLayout,
     QCheckBox,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -43,6 +44,7 @@ from huawei_manager.tabs import _ui
 from huawei_manager.tabs.services.form_widgets import FormWidget
 from huawei_manager.tabs.services.handlers import ServicesHandlers
 from huawei_manager.tabs.services.state import ServicesState
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 from huawei_manager.widgets.neon_entry import output_text
 
@@ -73,7 +75,7 @@ class ServicesTab:
         state = self.state
 
         p = _ui.page_frame("services")
-        _ui.page_title(p, "Catalogo de Servicos", C.NEON_AMBER,
+        _ui.page_title(p, "Catálogo de Serviços", C.NEON_AMBER,
                        "Serviços de configuração por tipo de device "
                        "(ROUTER | SWITCH | …) — comandos show e consultas: "
                        "use o Editor de Comandos")
@@ -135,7 +137,7 @@ class ServicesTab:
         device = ctx.device()
         if not device:
             device_lbl.setText("Device: (nenhum selecionado)")
-            type_lbl.setText("Tipo: —")
+            type_lbl.setText("Tipo: ")
             cat_cb.blockSignals(True)
             cat_cb.clear()
             cat_cb.addItems(["Todas as Categorias"])
@@ -153,7 +155,9 @@ class ServicesTab:
                         "unknown": C.NEON_AMBER}.get(device.status, C.NEON_AMBER)
         status_lbl.setText(f"Status: {device.status}")
         status_lbl.setStyleSheet(
-            f"color: {status_color}; background: {C.BG_CARD}; font: 11px {C.FONT_UI_FAMILY};")
+            f"color: {status_color}; background: {C.rgba(status_color, 0.10)};"
+            f" border: 1px solid {C.rgba(status_color, 0.32)}; border-radius: 8px;"
+            f" padding: 3px 8px; font: 600 10px {C.FONT_UI_FAMILY};")
 
         all_cats = get_categories_for(device_type)
         config_cats = [c for c in all_cats if c.startswith("config-")]
@@ -185,13 +189,16 @@ class ServicesTab:
         state.services = services
 
         if not services:
-            listbox.addItem("  Nenhum servico disponivel para este tipo de Device")
+            listbox.addItem("  Nenhum serviço disponível para este tipo de Device")
             self._clear_detail_panel()
             return
 
         for svc in services:
-            icon = "configurar" if svc.config_mode else "executar"
-            listbox.addItem(f"  {icon} {svc.name}")
+            item = QListWidgetItem(f"  {svc.name}")
+            item.setIcon(icon(
+                "i-settings" if svc.config_mode else "i-play",
+                C.NEON_AMBER if svc.config_mode else C.NEON_CYAN, 16))
+            listbox.addItem(item)
 
         # (opção (ii)) Não auto-selecionar: o painel começa vazio;
         # o usuário escolhe o serviço — e cada seleção recolhe a barra.
@@ -203,11 +210,15 @@ class ServicesTab:
     # ── Services: sub-builders ───────────────────────────────────────
     def _build_info_row(self, parent: QWidget) -> None:
         state = self.state
-        info_row = QWidget(parent)
-        info_row.setStyleSheet(f"background: {C.BG_CARD};")
-        info_row.setMaximumHeight(40)
+        info_row = QFrame(parent)
+        info_row.setObjectName("servicesInfoBar")
+        info_row.setStyleSheet(
+            f"#servicesInfoBar {{ background: {C.BG_SURFACE_2};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 10px; }}")
+        info_row.setMinimumHeight(44)
         info_layout = QHBoxLayout(info_row)
-        info_layout.setContentsMargins(0, 0, 0, 0)
+        info_layout.setContentsMargins(14, 6, 14, 6)
+        info_layout.setSpacing(0)
         parent_layout = parent.layout()
         if not isinstance(parent_layout, QBoxLayout):
             raise TypeError("parent layout must be a QBoxLayout")
@@ -215,26 +226,27 @@ class ServicesTab:
         parent_layout.addSpacing(10)
 
         state.device_lbl = QLabel("Device: (selecione um device na aba Topologia)", info_row)
-        state.device_lbl.setStyleSheet(_ui.css_label(C.NEON_AMBER, C.BG_CARD, 12, True))
+        state.device_lbl.setStyleSheet(_ui.css_label(C.NEON_AMBER, "", 12, True))
         info_layout.addWidget(state.device_lbl)
-        info_layout.addSpacing(16)
+        info_layout.addSpacing(18)
 
-        state.type_lbl = QLabel("Tipo: —", info_row)
-        state.type_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        state.type_lbl = QLabel("Tipo: ", info_row)
+        state.type_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 11))
         info_layout.addWidget(state.type_lbl)
-        info_layout.addSpacing(16)
+        info_layout.addSpacing(18)
 
         state.status_lbl = QLabel("", info_row)
-        state.status_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        state.status_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 10, True))
+        info_layout.addWidget(state.status_lbl)
         info_layout.addStretch()
 
     def _build_filter_row(self, parent: QWidget) -> None:
         state = self.state
         filt_row = QWidget(parent)
-        filt_row.setStyleSheet(f"background: {C.BG_CARD};")
+        filt_row.setStyleSheet("background: transparent;")
         filt_row.setMaximumHeight(40)
         filt_layout = QHBoxLayout(filt_row)
-        filt_layout.setContentsMargins(0, 0, 0, 0)
+        filt_layout.setContentsMargins(2, 0, 0, 0)
         parent_layout = parent.layout()
         if not isinstance(parent_layout, QBoxLayout):
             raise TypeError("parent layout must be a QBoxLayout")
@@ -242,7 +254,7 @@ class ServicesTab:
         parent_layout.addSpacing(8)
 
         cat_lbl = QLabel("Categoria:", filt_row)
-        cat_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        cat_lbl.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 11, True))
         filt_layout.addWidget(cat_lbl)
         filt_layout.addSpacing(8)
 
@@ -250,15 +262,22 @@ class ServicesTab:
         state.cat_cb = QComboBox(filt_row)
         state.cat_cb.setEditable(False)
         state.cat_cb.addItems(["Todas as Categorias"])
-        state.cat_cb.setMinimumWidth(180)
+        state.cat_cb.setMinimumWidth(190)
+        state.cat_cb.setMinimumHeight(38)
         state.cat_cb.setStyleSheet(f"""
-            QComboBox {{ background: {C.BG_INPUT}; color: {C.NEON_CYAN};
-                         border: 1px solid {C.BORDER_NRM}; border-radius: 4px;
-                         padding: 4px 8px; font: 11px {C.FONT_UI_FAMILY}; }}
-            QComboBox::drop-down {{ border: none; }}
-            QComboBox QAbstractItemView {{ background: {C.BG_INPUT};
-                                           color: {C.NEON_CYAN};
-                                           selection-background-color: {C.NEON_PURP}; }}
+            QComboBox {{ background: {C.BG_INPUT}; color: {C.FG_MAIN};
+                         border: 1px solid {C.BORDER_NRM}; border-radius: 6px;
+                         padding: 0px 11px; font: 13px {C.FONT_UI_FAMILY}; }}
+            QComboBox:hover {{ border-color: {C.BORDER_STRONG}; }}
+            QComboBox:focus {{ border-color: {C.NEON_CYAN}; }}
+            QComboBox::drop-down {{ border: none; border-left: 1px solid {C.BORDER_SOFT}; width: 22px; }}
+            QComboBox QAbstractItemView {{ background: {C.BG_CARD};
+                                           color: {C.FG_MAIN};
+                                           border: 1px solid {C.BORDER_STRONG};
+                                           border-radius: 6px; padding: 4px;
+                                           outline: none;
+                                           selection-background-color: {C.rgba(C.NEON_CYAN, 0.16)};
+                                           selection-color: {C.NEON_CYAN}; }}
         """)
         filt_layout.addWidget(state.cat_cb)
         filt_layout.addStretch()
@@ -268,9 +287,13 @@ class ServicesTab:
     def _build_split(self, parent: QWidget) -> None:
         state = self.state
         card = QFrame(parent)
-        card.setStyleSheet(f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; border-radius: 4px;")
+        card.setObjectName("servicesCard")
+        card.setStyleSheet(
+            f"QFrame#servicesCard {{ background: {C.BG_CARD};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 10px; }}")
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(12, 8, 12, 8)
+        card_layout.setContentsMargins(20, 18, 20, 16)
+        card_layout.setSpacing(10)
         parent_layout = parent.layout()
         if not isinstance(parent_layout, QVBoxLayout):
             raise TypeError("parent layout must be a QVBoxLayout")
@@ -278,18 +301,20 @@ class ServicesTab:
         parent_layout.addSpacing(8)
 
         split = QWidget(card)
+        split.setStyleSheet("background: transparent;")
         split_layout = QHBoxLayout(split)
         split_layout.setContentsMargins(0, 0, 0, 0)
+        split_layout.setSpacing(18)
         card_layout.addWidget(split, stretch=1)
 
         left = QWidget(split)
         left.setMinimumWidth(240)
         left.setMaximumWidth(340)
-        left.setStyleSheet(f"background: {C.BG_INPUT};")
+        left.setStyleSheet("background: transparent;")
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(8)
         split_layout.addWidget(left)
-        split_layout.addSpacing(10)
 
         # Header com toggle — fica visível sempre; o botão [MENU] aparece só
         # quando o painel está recolhido.
@@ -323,18 +348,24 @@ class ServicesTab:
         state.listbox = QListWidget(left)
         state.listbox.setStyleSheet(f"""
             QListWidget {{
-                background: {C.BG_INPUT}; color: {C.NEON_CYAN};
-                border: none; font: 12px {C.FONT_UI_FAMILY};
+                background: {C.BG_CARD}; color: {C.FG_MAIN};
+                border: none; font: 13px {C.FONT_UI_FAMILY};
                 outline: none;
             }}
             QListWidget:focus {{
                 border: 1px solid {C.NEON_CYAN};
+                border-radius: 8px;
+            }}
+            QListWidget::item {{
+                padding: 8px 11px;
+                border-radius: 5px;
             }}
             QListWidget::item:selected {{
-                background: {C.NEON_PURP}; color: white;
+                background: {C.rgba(C.NEON_CYAN, 0.09)};
+                color: {C.NEON_CYAN};
             }}
             QListWidget::item:hover {{
-                background: #2a2a4a;
+                background: {C.BG_HOVER};
             }}
         """)
         left_layout.addWidget(state.listbox, stretch=1)
@@ -347,10 +378,15 @@ class ServicesTab:
         state.left_panel = left
 
         right = QWidget(split)
-        right.setStyleSheet(f"background: {C.BG_INPUT};")
+        right.setStyleSheet("background: transparent;")
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(8)
         split_layout.addWidget(right, stretch=1)
+
+        detail_header = QLabel("DETALHES DO SERVIÇO", right)
+        detail_header.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 9, True))
+        right_layout.addWidget(detail_header)
 
         # O conteúdo do detalhe rola dentro de um QScrollArea; a barra de
         # ações (botões) fica fora, fixa no rodapé da coluna direita.
@@ -486,52 +522,58 @@ class ServicesTab:
         mode_label = "Configurando" if svc.config_mode else "Executando"
         title_color = C.NEON_AMBER if svc.config_mode else C.NEON_CYAN
 
-        title_lbl = QLabel(f"{mode_label}: {svc.name}", p)
-        title_lbl.setStyleSheet(_ui.css_label(title_color, C.BG_INPUT, 13, True))
+        head = QWidget(p)
+        head.setStyleSheet("background: transparent;")
+        head_layout = QHBoxLayout(head)
+        head_layout.setContentsMargins(0, 0, 0, 0)
+        head_layout.setSpacing(8)
+        p_layout.addWidget(head)
+        p_layout.addSpacing(4)
+
+        mode_chip = _ui.chip(head, mode_label.upper(), title_color)
+        head_layout.addWidget(mode_chip)
+
+        title_lbl = QLabel(f"{mode_label}: {svc.name}", head)
+        title_lbl.setStyleSheet(
+            f"color: {C.FG_MAIN}; background: transparent;"
+            f" font: 600 18px '{C.FONT_UI_FAMILY}';")
+        head_layout.addWidget(title_lbl)
+
+        cat_lbl = _ui.chip(head, svc.category.upper(), C.NEON_PURP)
+        head_layout.addWidget(cat_lbl)
+        head_layout.addStretch()
+
 
         if svc.form_kind == "acl":
-            # Cabeçalho com os botões pré-definidos de bloqueio (pedido):
-            # título à esquerda (stretch 2) + botões à direita (stretch 1).
-            header_row = QFrame(p)
-            header_row.setStyleSheet("background: transparent;")
-            hr_layout = QHBoxLayout(header_row)
-            hr_layout.setContentsMargins(0, 0, 0, 0)
-            hr_layout.setSpacing(6)
-            hr_layout.addWidget(
-                title_lbl, stretch=2,
-                alignment=Qt.AlignmentFlag.AlignLeft,
-            )
+            # Botões pré-definidos de bloqueio (pedido): à direita do
+            # cabeçalho (após o stretch), mesmo comportamento da main.
             self.state.block_internet_btn = action_button(
-                header_row, "Bloquear Internet",
+                head, "Bloquear Internet",
                 lambda _checked=False: self._h().block_internet(),
                 C.NEON_RED,
             )
             self.state.block_site_btn = action_button(
-                header_row, "Bloquear site",
+                head, "Bloquear site",
                 lambda _checked=False: self._h().block_site(),
                 C.NEON_AMBER,
             )
-            hr_layout.addWidget(self.state.block_internet_btn, stretch=1)
-            hr_layout.addWidget(self.state.block_site_btn, stretch=1)
-            p_layout.addWidget(header_row)
-        else:
-            p_layout.addWidget(title_lbl, alignment=Qt.AlignmentFlag.AlignLeft)
-        p_layout.addSpacing(4)
-
-        cat_lbl = QLabel(f"Categoria: {svc.category}", p)
-        cat_lbl.setStyleSheet(_ui.css_label(C.NEON_PURP, C.BG_INPUT, 10))
-        p_layout.addWidget(cat_lbl, alignment=Qt.AlignmentFlag.AlignLeft)
-        p_layout.addSpacing(2)
+            head_layout.addWidget(self.state.block_internet_btn)
+            head_layout.addWidget(self.state.block_site_btn)
 
         cmd_frame = QFrame(p)
-        cmd_frame.setStyleSheet(f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; border-radius: 4px;")
+        cmd_frame.setObjectName("serviceCmdBox")
+        cmd_frame.setStyleSheet(
+            f"QFrame#serviceCmdBox {{ background: {C.BG_CODE};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 8px; }}")
         cmd_frame_layout = QVBoxLayout(cmd_frame)
-        cmd_frame_layout.setContentsMargins(8, 6, 8, 6)
+        cmd_frame_layout.setContentsMargins(14, 12, 14, 12)
         p_layout.addWidget(cmd_frame)
-        p_layout.addSpacing(8)
+        p_layout.addSpacing(10)
 
         desc_lbl = QLabel(svc.description, cmd_frame)
-        desc_lbl.setStyleSheet(_ui.css_label(C.FG_CODE, C.BG_INPUT, 11))
+        desc_lbl.setStyleSheet(
+            f"color: {C.FG_CODE}; background: transparent;"
+            f" font: 11px '{C.FONT_MONO_FAMILY}';")
         desc_lbl.setWordWrap(True)
         cmd_frame_layout.addWidget(desc_lbl)
 
@@ -560,11 +602,11 @@ class ServicesTab:
         # precisa absorver esse argumento, senão o ``bool`` sobrescreve o
         # default ``s=svc`` e o handler recebe ``False`` (AttributeError
         # engolido pelo Qt → botão "morto").
-        btn_svc_exec = action_button(
-            abar, f"executar {mode_label}",
-            lambda _checked=False, s=svc: self._h().run_service(s),
-            C.NEON_CYAN,
-        )
+        btn_svc_exec = action_button(abar, mode_label,
+                                     lambda _checked=False, s=svc: self._h().run_service(s),
+                                     title_color)
+        btn_svc_exec.setIcon(icon("i-play", title_color, 16))
+        btn_svc_exec.setIconSize(QSize(16, 16))
         abar_layout.addWidget(btn_svc_exec)
         if svc.form_kind:
             btn_preview = action_button(
@@ -601,9 +643,11 @@ class ServicesTab:
             abar_layout.addWidget(self.state.save_chk)
         abar_layout.addSpacing(6)
         abar_layout.addStretch()
-        btn_svc_clr = action_button(abar, "limpar  Limpar output",
+        btn_svc_clr = action_button(abar, "Limpar output",
                                     self._clear_output,
-                                    C.NEON_PURP)
+                                    C.NEON_PURP, variant="ghost")
+        btn_svc_clr.setIcon(icon("i-x", C.NEON_PURP, 16))
+        btn_svc_clr.setIconSize(QSize(16, 16))
         abar_layout.addWidget(btn_svc_clr)
 
         abar.setVisible(True)
@@ -680,9 +724,13 @@ class ServicesTab:
             return
 
         pf = QFrame(parent)
-        pf.setStyleSheet(f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; border-radius: 4px;")
+        pf.setObjectName("serviceParams")
+        pf.setStyleSheet(
+            f"QFrame#serviceParams {{ background: {C.BG_SURFACE_2};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 8px; }}")
         pf_layout = QVBoxLayout(pf)
-        pf_layout.setContentsMargins(8, 4, 8, 4)
+        pf_layout.setContentsMargins(12, 8, 12, 8)
+        pf_layout.setSpacing(4)
         parent_layout = parent.layout()
         if not isinstance(parent_layout, QBoxLayout):
             raise TypeError("parent layout must be a QBoxLayout")
@@ -690,7 +738,7 @@ class ServicesTab:
         parent_layout.addSpacing(8)
 
         param_header = QLabel("PARÂMETROS", pf)
-        param_header.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 10, True))
+        param_header.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 11, True))
         pf_layout.addWidget(param_header)
 
         self.state.param_entries.clear()
@@ -706,21 +754,28 @@ class ServicesTab:
 
             lbl = QLabel(f"{label}:", row)
             lbl.setFixedWidth(100)
-            lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 11))
+            lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 11))
             row_layout.addWidget(lbl)
 
             entry = QLineEdit(row)
             if label in secret_labels:
                 entry.setEchoMode(QLineEdit.EchoMode.Password)
             entry.setText(default)
+            entry.setMinimumHeight(38)
             entry.setStyleSheet(f"""
                 QLineEdit {{
-                    background: {C.BG_BASE}; color: {C.NEON_CYAN};
-                    border: 1px solid {C.BORDER_NRM}; border-radius: 3px;
-                    padding: 3px 6px; font: 12px {C.FONT_UI_FAMILY};
+                    background: {C.BG_INPUT}; color: {C.FG_MAIN};
+                    border: 1px solid {C.BORDER_NRM}; border-radius: 6px;
+                    padding: 0px 11px; font: 13px {C.FONT_UI_FAMILY};
+                    selection-background-color: {C.NEON_CYAN};
+                    selection-color: {C.BG_BASE};
+                }}
+                QLineEdit:hover {{
+                    border-color: {C.BORDER_STRONG};
                 }}
                 QLineEdit:focus {{
                     border: 1px solid {C.NEON_CYAN};
+                    background: {C.BG_SURFACE_2};
                 }}
             """)
             row_layout.addWidget(entry, stretch=1)

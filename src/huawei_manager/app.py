@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,8 +22,11 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QPushButton,
+    QScrollArea,
     QStackedWidget,
     QTextEdit,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -50,7 +53,7 @@ if TYPE_CHECKING:
 
 import huawei_manager.constants as C
 from huawei_manager import _config
-from huawei_manager._app import apply_theme
+from huawei_manager._app import apply_theme, scale_all_inline_styles
 from huawei_manager._config import PROJECT_ROOT, _s
 from huawei_manager.agents.watcher import Watcher
 from huawei_manager.app_notify import NotifyMixin
@@ -79,9 +82,28 @@ from huawei_manager.services.ui_bridge import UiBridge
 from huawei_manager.session import NetmikoSession
 from huawei_manager.tabs import build_registry, tab_by_key
 from huawei_manager.tabs._contract import TabContext
+from huawei_manager.widgets.confirm_drawer import ConfirmDrawer
+from huawei_manager.widgets.icons import icon as svg_icon
+from huawei_manager.widgets.icons import icon_pixmap
 from huawei_manager.widgets.neon_button import ActionButton, NeonButton, action_button, neon_button
+from huawei_manager.widgets.zoom_control import ZoomControl
 
 log = logging.getLogger("huawei_manager")
+
+
+def _preferences() -> QSettings:
+    """QSettings da aplicação com formato INI explícito.
+
+    O formato nativo no Windows é o registro; usar INI mantém a persistência
+    previsível entre plataformas e permite isolar os testes via
+    ``QSettings.setPath``.
+    """
+    return QSettings(
+        QSettings.Format.IniFormat,
+        QSettings.Scope.UserScope,
+        "HuaweiManager",
+        "Preferences",
+    )
 
 
 def _adaptive_polling_flag(resolve_env: Callable[[str], str]) -> bool:
@@ -152,6 +174,12 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         ) -> None: ...
         def _rebuild_manutencao_if_active(self: AppCoreProtocol) -> None: ...
         def _setup_bindings(self: AppCoreProtocol) -> None: ...
+
+        def _zoom_step_plus(self: AppCoreProtocol) -> None: ...
+
+        def _zoom_step_minus(self: AppCoreProtocol) -> None: ...
+
+        def _zoom_reset(self: AppCoreProtocol) -> None: ...
         def _on_enter(self: AppCoreProtocol) -> None: ...
         def _on_ctrl_shift_enter(self: AppCoreProtocol) -> None: ...
         def _on_ctrl_d(self: AppCoreProtocol) -> None: ...
@@ -191,7 +219,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._init_common_attrs()
         self.setWindowTitle("HUAWEI MANAGER")
         self.resize(1220, 740)
-        self.setMinimumSize(800, 500)
+        self.setMinimumSize(400, 300)
 
         try:
             icon_path = PROJECT_ROOT / "share" / "icons" / "huawei-manager.png"
@@ -200,7 +228,20 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         except Exception:
             pass
 
-        apply_theme("dark")
+        settings = _preferences()
+        saved_theme = settings.value("theme", "dark")
+        if saved_theme not in ("dark", "light", "huawei"):
+            saved_theme = "dark"
+        self._theme: str = str(saved_theme)
+        set_theme(self._theme)
+        raw_zoom = settings.value("ui_zoom", 100)
+        try:
+            initial_zoom = int(str(raw_zoom))
+        except (TypeError, ValueError):
+            initial_zoom = 100
+        initial_zoom = max(50, min(150, initial_zoom))
+        C.set_ui_zoom(initial_zoom / 100)
+        apply_theme(self._theme, zoom=initial_zoom / 100)
 
         # Globais de _config lidos em tempo de uso (não fixados no import):
         # um `from _config import _secrets` capturaria None se app.py fosse
@@ -277,7 +318,9 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._active_btn: NeonButton | None = None
         self._access_level: str = "user"
         self._mock_mode: bool = False
-        self._theme: str = "dark"
+        # ``_theme`` já foi lido de QSettings no início do __init__ (linhas
+        # ~161-167). Não redefinir aqui: isso descartava a preferência salva
+        # e deixava o QSS aplicado dessincronizado do botão de tema.
         self._theme_toggling: bool = False
 
         self._admin_attempts = 0
@@ -325,6 +368,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._session_timer.start(30000)  # check every 30s
 
         self._build_layout()
+        scale_all_inline_styles(C.ui_zoom())
         # Command Palette (Ctrl+K) - lazy init
         self._command_palette = None
         self._setup_bindings()
@@ -334,9 +378,26 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
     def _init_common_attrs(self) -> None:
         """Garante que todos os atributos dos mixins existem antes do uso."""
         self._logo_pixmap: QPixmap | None = None
+        # Estado centralizado da conexão: os widgets reais vivem na aba
+        # Topologia; estes placeholders atendem chamadas antes do build.
+        self._conn_state: dict[str, object] = {
+            "text": "Desconectado",
+            "color": C.NEON_RED,
+            "btn": "  CONECTAR  ",
+            "disabled": False,
+        }
+        self.status_dot = QLabel(self)
+        self.status_dot.setFixedSize(6, 6)
+        self.status_dot.hide()
+        self.status_lbl = QLabel("Desconectado", self)
+        self.status_lbl.hide()
+        self.conn_btn = QPushButton("  CONECTAR  ", self)
+        self.conn_btn.hide()
+        self.zoom_control: ZoomControl | None = None
         self.theme_btn: ActionButton | None = None
         self._page_container: QStackedWidget | None = None
         self._auth_overlay: QWidget | None = None
+        self._drawer: ConfirmDrawer | None = None
         self._devices_lock = threading.Lock()
         self._devices_gen: int = 0
         self._devices: list[Device] = []
@@ -367,15 +428,16 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         main_layout.setSpacing(0)
 
         self.sidebar = QWidget()
-        self.sidebar.setFixedWidth(228)
-        self.sidebar.setStyleSheet(f"background: {C.BG_SIDEBAR};")
+        self.sidebar.setObjectName("sidebar")
+        self.sidebar.setFixedWidth(268)
         sidebar_layout = QVBoxLayout(self.sidebar)
         sidebar_layout.setContentsMargins(0, 0, 0, 0)
         sidebar_layout.setSpacing(0)
         main_layout.addWidget(self.sidebar)
 
         right = QWidget()
-        right.setStyleSheet(f"background: {C.BG_BASE};")
+        right.setObjectName("rightPane")
+        right.setStyleSheet(f"#rightPane {{ background: {C.BG_BASE}; }}")
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
@@ -383,21 +445,18 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
 
         self._build_header(right)
 
-        sep = QFrame(right)
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sep.setStyleSheet(f"background: {C.BORDER_NRM}; max-height: 1px; border: none;")
-        right_layout.addWidget(sep)
-
         self.content: QWidget | None = QWidget(right)
-        self.content.setStyleSheet(f"background: {C.BG_BASE};")
+        self.content.setObjectName("contentPane")
+        self.content.setStyleSheet(f"#contentPane {{ background: {C.BG_BASE}; }}")
         self.content_layout = QVBoxLayout(self.content)
-        self.content_layout.setContentsMargins(18, 18, 18, 18)
+        self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(0)
         right_layout.addWidget(self.content, stretch=1)
 
         self._page_container = QStackedWidget(self.content)
+        self._page_container.setObjectName("pageContainer")
         self._page_container.setStyleSheet(
-            f"background: {C.BG_CARD}; border-radius: 4px;")
+            f"#pageContainer {{ background: {C.BG_BASE}; border: none; }}")
         self.content_layout.addWidget(self._page_container, stretch=1)
 
         # Registry único de abas (plano plano-abas-independentes): sidebar e
@@ -439,79 +498,164 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             delete_device=self._delete_device,
             on_device_selected=self._on_device_selected,
             clear_device_target=self._clear_device_target,
+            # lambda mantém a resolução dinâmica (patch/teste e rebuild)
+            toggle_connect=lambda: self._toggle_connect(),
         )
 
         self._build_sidebar()
         self._build_footer(right_layout)
+        self._drawer = ConfirmDrawer(self)
 
         self.pages: dict[str, QWidget] = {}
         self._page_builders: dict[str, Callable[[], None]] = {
             td.key: (lambda key=td.key: self._build_tab(key)) for td in self._tabs
         }
+        self._update_profile_labels()
 
     # ── Header ───────────────────────────────────────────────────────
     def _build_header(self, parent: QWidget) -> None:
         hdr = QWidget(parent)
-        hdr.setFixedHeight(56)
-        hdr.setStyleSheet(f"background: {C.BG_BASE};")
+        hdr.setObjectName("topbar")
+        self.topbar = hdr
+        hdr.setMinimumHeight(C.TOPBAR_HEIGHT)
+        hdr.setStyleSheet(
+            f"#topbar {{ background: {C.BG_BASE}; border-bottom: 1px solid {C.BORDER_NRM}; }}")
         hdr_layout = QHBoxLayout(hdr)
-        hdr_layout.setContentsMargins(18, 10, 18, 6)
-        hdr_layout.setSpacing(0)
+        hdr_layout.setContentsMargins(20, 0, 20, 0)
+        hdr_layout.setSpacing(18)
+        self.topbar_layout = hdr_layout
 
-        try:
-            logo_path = PROJECT_ROOT / "share" / "icons" / "huawei-manager.png"
-            if logo_path.exists():
-                pixmap = QPixmap(str(logo_path))
-                self._logo_pixmap = pixmap
-                scaled = pixmap.scaled(63, 61, Qt.AspectRatioMode.KeepAspectRatio,
-                                       Qt.TransformationMode.SmoothTransformation)
-                logo_lbl = QLabel(hdr)
-                logo_lbl.setPixmap(scaled)
-                logo_lbl.setStyleSheet(f"background: {C.BG_BASE};")
-                hdr_layout.addWidget(logo_lbl)
-                hdr_layout.addSpacing(10)
-        except Exception:
-            pass
+        # ── Marca / wordmark — caixa 38 px + texto display 17 px ──────
+        wordmark = QWidget(hdr)
+        wordmark.setStyleSheet("background: transparent;")
+        wm_layout = QHBoxLayout(wordmark)
+        wm_layout.setContentsMargins(0, 0, 0, 0)
+        wm_layout.setSpacing(10)
 
-        lbl_huawei = QLabel("HUAWEI", hdr)
-        lbl_huawei.setStyleSheet(f"color: {C.NEON_CYAN}; background: {C.BG_BASE}; "
-                                 f"font: bold 18px {C.FONT_UI_FAMILY};")
-        hdr_layout.addWidget(lbl_huawei)
+        logo_box = QLabel(wordmark)
+        logo_box.setFixedSize(38, 38)
+        logo_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_box.setStyleSheet(
+            f"background: {C.rgba(C.NEON_CYAN, 0.09)};"
+            f" border: 1px solid {C.rgba(C.NEON_CYAN, 0.34)};"
+            f" border-radius: 5px;")
+        self._logo_pixmap = icon_pixmap("i-logo", C.NEON_CYAN, 24)
+        logo_box.setPixmap(self._logo_pixmap)
+        wm_layout.addWidget(logo_box)
 
-        lbl_manager = QLabel(" MANAGER", hdr)
-        lbl_manager.setStyleSheet(f"color: {C.FG_MAIN}; background: {C.BG_BASE}; "
-                                  f"font: bold 18px {C.FONT_UI_FAMILY};")
-        hdr_layout.addWidget(lbl_manager)
+        brand = QLabel(wordmark)
+        brand.setTextFormat(Qt.TextFormat.RichText)
+        brand.setText(
+            f"<span style='color:{C.NEON_CYAN}'>HUAWEI</span> "
+            f"<span style='color:{C.FG_MAIN}'>MANAGER</span>"
+        )
+        brand.setStyleSheet(
+            f"background: transparent; font: 700 17px '{C.FONT_UI_TITLE_FAMILY}';")
+        wm_layout.addWidget(brand)
+        hdr_layout.addWidget(wordmark)
 
+        divider = QFrame(hdr)
+        divider.setFixedSize(1, 20)
+        divider.setStyleSheet(f"background: {C.BORDER_NRM}; border: none;")
+        hdr_layout.addWidget(divider)
+
+        # ── Breadcrumb “Aplicativo › página” ──────────────────────────
+        crumb = QWidget(hdr)
+        crumb.setStyleSheet("background: transparent;")
+        self.topbar_crumb = crumb
+        crumb_layout = QHBoxLayout(crumb)
+        crumb_layout.setContentsMargins(0, 0, 0, 0)
+        crumb_layout.setSpacing(6)
+
+        crumb_app = QLabel("Aplicativo", crumb)
+        crumb_app.setStyleSheet(
+            f"color: {C.FG_DIM}; background: transparent;"
+            f" font: 12.5px '{C.FONT_UI_FAMILY}';")
+        crumb_layout.addWidget(crumb_app)
+
+        crumb_sep = QLabel(crumb)
+        crumb_sep.setPixmap(icon_pixmap("i-chevron-right", C.FG_FAINT, 14))
+        crumb_layout.addWidget(crumb_sep)
+
+        self.page_context_lbl = QLabel("Visão geral", crumb)
+        self.page_context_lbl.setStyleSheet(
+            f"color: {C.FG_CODE}; background: transparent;"
+            f" font: 500 12.5px '{C.FONT_UI_FAMILY}';")
+        crumb_layout.addWidget(self.page_context_lbl)
+        hdr_layout.addWidget(crumb)
         hdr_layout.addStretch()
 
-        badge = QWidget(hdr)
-        badge.setStyleSheet(f"background: {C.BG_BASE};")
-        badge_layout = QHBoxLayout(badge)
-        badge_layout.setContentsMargins(0, 0, 0, 0)
-        badge_layout.setSpacing(0)
+        # ── Grupo direito (busca, conexão, tema, avatar, janela) ──────
+        right = QWidget(hdr)
+        right.setStyleSheet("background: transparent;")
+        right_layout = QHBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(12)
 
-        self.status_dot = QLabel("\u25cf", badge)
-        self.status_dot.setStyleSheet(f"color: {C.NEON_RED}; background: {C.BG_BASE}; "
-                                      f"font: 16px {C.FONT_UI_FAMILY};")
-        badge_layout.addWidget(self.status_dot)
-        badge_layout.addSpacing(4)
+        # Busca global — mesma ação do Ctrl+K (Command Palette).
+        search_box = QFrame(right)
+        search_box.setObjectName("searchBox")
+        search_box.setMinimumWidth(140)
+        search_box.setMaximumWidth(290)
+        search_box.setFixedHeight(38)
+        search_box.setCursor(Qt.CursorShape.PointingHandCursor)
+        search_box.setStyleSheet(
+            f"#searchBox {{ background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM};"
+            f" border-radius: 6px; }}"
+            f"#searchBox:hover {{ border-color: {C.rgba(C.NEON_CYAN, 0.34)}; }}")
+        search_box.mousePressEvent = lambda _e: self._toggle_command_palette()
+        self.search_box = search_box
+        sb_layout = QHBoxLayout(search_box)
+        sb_layout.setContentsMargins(11, 0, 8, 0)
+        sb_layout.setSpacing(8)
 
-        self.status_lbl = QLabel("Desconectado", badge)
-        self.status_lbl.setStyleSheet(f"color: {C.FG_DIM}; background: {C.BG_BASE}; "
-                                      f"font: 11px {C.FONT_UI_FAMILY};")
-        badge_layout.addWidget(self.status_lbl)
-        badge_layout.addSpacing(12)
+        search_icon = QLabel(search_box)
+        search_icon.setPixmap(icon_pixmap("i-search", C.FG_FAINT, 16))
+        sb_layout.addWidget(search_icon)
 
-        self.conn_btn = action_button(badge, "  CONECTAR  ",
-                                      self._toggle_connect, C.NEON_CYAN)
-        badge_layout.addWidget(self.conn_btn)
+        search_ph = QLabel("Buscar serviço…", search_box)
+        search_ph.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: transparent;"
+            f" font: 13px '{C.FONT_UI_FAMILY}';")
+        sb_layout.addWidget(search_ph, stretch=1)
 
-        self.theme_btn = action_button(badge, "\u263c", self._toggle_theme, C.NEON_PURP)
-        badge_layout.addSpacing(6)
-        badge_layout.addWidget(self.theme_btn)
+        kbd = QLabel("Ctrl K", search_box)
+        kbd.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: {C.BG_SURFACE_3};"
+            f" border: 1px solid {C.BORDER_NRM}; border-radius: 2px;"
+            f" padding: 2px 6px; font: 10px '{C.FONT_MONO_FAMILY}';")
+        sb_layout.addWidget(kbd)
+        right_layout.addWidget(search_box)
 
-        hdr_layout.addWidget(badge)
+        # Conexão vive na aba Topologia (Ciclo 2); topbar fica só com
+        # busca, zoom, tema e perfil.
+        self.theme_btn = action_button(
+            right, "", self._toggle_theme, C.NEON_PURP, variant="ghost")
+        self.theme_btn.setIconSize(QSize(16, 16))
+        self._update_theme_btn_label()
+        right_layout.addWidget(self.theme_btn)
+
+        # Zoom global: slot de 34 px sempre reservado evita salto no topbar.
+        self.zoom_control = ZoomControl(settings=_preferences())
+        self.zoom_control.slot.setObjectName("zoomSlot")
+        self.zoom_control.zoomChanged.connect(self._on_zoom_changed)
+        right_layout.addWidget(self.zoom_control.slot)
+        C.set_ui_zoom(self.zoom_control.zoom() / 100)
+
+        avatar = QToolButton(right)
+        avatar.setObjectName("avatar")
+        avatar.setText("HM")
+        avatar.setFixedSize(32, 32)
+        avatar.setToolTip("Perfil / login")
+        avatar.setCursor(Qt.CursorShape.PointingHandCursor)
+        avatar.clicked.connect(self._show_auth_dialog)
+        avatar.setStyleSheet(
+            f"#avatar {{ background: {C.rgba(C.NEON_CYAN, 0.09)}; color: {C.NEON_CYAN};"
+            f" font: bold 12px '{C.FONT_MONO_FAMILY}';"
+            f" border: 1px solid {C.rgba(C.NEON_CYAN, 0.34)}; border-radius: 16px; }}")
+        right_layout.addWidget(avatar)
+
+        hdr_layout.addWidget(right)
 
         # ── Garantir que hdr seja adicionado ao layout do parent ──
         pl = parent.layout()
@@ -524,26 +668,63 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         sb_layout = cast(QVBoxLayout, sb.layout())
         sb_layout.setSpacing(0)
 
-        logo = QWidget(sb)
-        logo.setStyleSheet(f"background: {C.BG_SIDEBAR};")
-        logo_layout = QVBoxLayout(logo)
-        logo_layout.setContentsMargins(0, 14, 0, 4)
+        head = QWidget(sb)
+        head.setObjectName("sidebarHead")
+        head.setFixedHeight(68)
+        head.setStyleSheet(
+            f"#sidebarHead {{ background: {C.BG_SIDEBAR};"
+            f" border-bottom: 1px solid {C.BORDER_SOFT}; }}")
+        head_layout = QHBoxLayout(head)
+        head_layout.setContentsMargins(16, 0, 12, 0)
+        head_layout.setSpacing(10)
 
-        try:
-            if self._logo_pixmap is not None:
-                sm = self._logo_pixmap.scaled(
-                    32, 32, Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation)
-                logo_lbl = QLabel(logo)
-                logo_lbl.setPixmap(sm)
-                logo_lbl.setStyleSheet(f"background: {C.BG_SIDEBAR};")
-                logo_layout.addWidget(logo_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
-                logo_layout.addSpacing(6)
-        except Exception:
-            pass
-        sb_layout.addWidget(logo)
+        logo = QLabel(head)
+        logo.setFixedSize(36, 36)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setStyleSheet(
+            f"background: {C.rgba(C.NEON_CYAN, 0.09)};"
+            f" border: 1px solid {C.rgba(C.NEON_CYAN, 0.34)};"
+            f" border-radius: 5px;")
+        logo.setPixmap(icon_pixmap("i-logo", C.NEON_CYAN, 23))
+        head_layout.addWidget(logo)
+
+        copy = QWidget(head)
+        copy.setStyleSheet("background: transparent;")
+        copy_layout = QVBoxLayout(copy)
+        copy_layout.setContentsMargins(0, 0, 0, 0)
+        copy_layout.setSpacing(0)
+        name = QLabel("HUAWEI MANAGER", copy)
+        name.setStyleSheet(
+            f"color: {C.NEON_CYAN}; background: transparent;"
+            f" font: 600 13px '{C.FONT_UI_FAMILY}';")
+        copy_layout.addWidget(name)
+        version = QLabel("v2.0.0  ·  desktop", copy)
+        version.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: transparent;"
+            f" font: 10.5px '{C.FONT_MONO_FAMILY}';")
+        copy_layout.addWidget(version)
+        head_layout.addWidget(copy)
+        head_layout.addStretch()
+        sb_layout.addWidget(head)
 
         self._nav_buttons: dict[str, NeonButton] = {}
+
+        # Nav rolável (MVP .sidebar__scroll: padding 6 0 12).
+        nav_scroll = QScrollArea(sb)
+        nav_scroll.setObjectName("sidebarScroll")
+        nav_scroll.setWidgetResizable(True)
+        nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        nav_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        nav_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        nav_scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }")
+        nav_scroll.viewport().setStyleSheet("background: transparent;")
+
+        nav_host = QWidget(nav_scroll)
+        nav_host.setStyleSheet("background: transparent;")
+        nav_layout = QVBoxLayout(nav_host)
+        nav_layout.setContentsMargins(0, 6, 0, 12)
+        nav_layout.setSpacing(0)
 
         # Sidebar gerada do registry (Fase 0): grupos e itens vêm de self._tabs
         # na ordem declarada em tabs/_TAB_META — fonte única.
@@ -552,73 +733,212 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             groups.setdefault(td.group, []).append(td)
 
         for cat_label, items in groups.items():
-            cat_w = QWidget(sb)
-            cat_w.setStyleSheet(f"background: {C.BG_SIDEBAR};")
+            cat_w = QWidget(nav_host)
+            cat_w.setStyleSheet("background: transparent;")
             cat_layout = QVBoxLayout(cat_w)
-            cat_layout.setContentsMargins(16, 6, 16, 0)
-            cat_layout.setSpacing(0)
+            cat_layout.setContentsMargins(0, 0, 0, 0)
+            cat_layout.setSpacing(1)
 
-            lbl = QLabel(cat_label, cat_w)
-            lbl.setStyleSheet(f"color: {C.FG_DIM}; background: {C.BG_SIDEBAR}; "
-                              f"font: {C.FONT_CAPTION}px {C.FONT_UI_FAMILY};")
+            lbl = QLabel(cat_label.upper(), cat_w)
+            lbl.setObjectName("navGroupLabel")
+            lbl.setStyleSheet(
+                f"color: {C.FG_FAINT}; background: transparent;"
+                f" font: 600 10.5px '{C.FONT_UI_FAMILY}';"
+                f" padding: 12px 16px 7px 16px;")
             cat_layout.addWidget(lbl)
 
             for td in items:
                 btn = neon_button(cat_w, td.label,
                                   lambda _chk, k=td.key: self._show_page(k),
                                   color=td.color, icon=td.icon)
+                if td.key == "home":
+                    btn.set_badge("live")
                 self._nav_buttons[td.key] = btn
                 cat_layout.addWidget(btn)
-            sb_layout.addWidget(cat_w)
+            nav_layout.addWidget(cat_w)
 
-        sep_line = QFrame(sb)
-        sep_line.setFrameShape(QFrame.Shape.HLine)
-        sep_line.setStyleSheet(f"background: {C.BORDER_NRM}; max-height: 1px; "
-                               f"border: none;")
-        sb_layout.addSpacing(8)
-        sb_layout.addWidget(sep_line)
-        sb_layout.addSpacing(8)
+        nav_layout.addStretch()
+        nav_scroll.setWidget(nav_host)
+        sb_layout.addWidget(nav_scroll, stretch=1)
 
-        device_section = QWidget(sb)
-        device_section.setStyleSheet(f"background: {C.BG_SIDEBAR};")
-        device_layout = QVBoxLayout(device_section)
-        device_layout.setContentsMargins(16, 4, 16, 0)
-        device_layout.setSpacing(2)
+        # ── Rodapé: target-card + user-card (MVP .sidebar__foot) ──────
+        foot = QWidget(sb)
+        foot.setObjectName("sidebarFoot")
+        foot.setStyleSheet(
+            f"#sidebarFoot {{ background: {C.BG_SIDEBAR};"
+            f" border-top: 1px solid {C.BORDER_SOFT}; }}")
+        foot_layout = QVBoxLayout(foot)
+        foot_layout.setContentsMargins(12, 12, 12, 12)
+        foot_layout.setSpacing(8)
 
-        lbl_alvo = QLabel("ALVO DEVICE", device_section)
-        lbl_alvo.setStyleSheet(f"color: {C.FG_DIM}; background: {C.BG_SIDEBAR}; "
-                               f"font: 11px {C.FONT_UI_FAMILY};")
-        device_layout.addWidget(lbl_alvo)
+        device_section = QFrame(foot)
+        device_section.setObjectName("targetCard")
+        device_section.setStyleSheet(
+            f"#targetCard {{ background: {C.BG_CARD}; border: 1px solid {C.BORDER_NRM};"
+            f" border-radius: 6px; }}")
+        device_layout = QHBoxLayout(device_section)
+        device_layout.setContentsMargins(11, 10, 11, 10)
+        device_layout.setSpacing(10)
 
-        self._device_target_lbl = QLabel("(nenhum device)", device_section)
+        target_dot = QLabel(device_section)
+        target_dot.setFixedSize(6, 6)
+        target_dot.setStyleSheet(
+            f"background: {C.NEON_GREEN}; border-radius: 3px;")
+        device_layout.addWidget(target_dot)
+
+        target_copy = QWidget(device_section)
+        target_copy.setStyleSheet("background: transparent;")
+        target_copy_layout = QVBoxLayout(target_copy)
+        target_copy_layout.setContentsMargins(0, 0, 0, 0)
+        target_copy_layout.setSpacing(1)
+
+        lbl_alvo = QLabel("ALVO DO DEVICE", target_copy)
+        lbl_alvo.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: transparent;"
+            f" font: 600 9.5px '{C.FONT_UI_FAMILY}';")
+        target_copy_layout.addWidget(lbl_alvo)
+
+        self._device_target_lbl = QLabel("(nenhum device)", target_copy)
         self._device_target_lbl.setStyleSheet(
-            f"color: {C.NEON_AMBER}; background: {C.BG_SIDEBAR}; "
-            f"font: bold 12px {C.FONT_UI_FAMILY};")
+            f"color: {C.NEON_AMBER}; background: transparent;"
+            f" font: 600 12px '{C.FONT_MONO_FAMILY}';")
         self._device_target_lbl.setWordWrap(True)
-        device_layout.addWidget(self._device_target_lbl)
-        sb_layout.addWidget(device_section)
+        target_copy_layout.addWidget(self._device_target_lbl)
+        device_layout.addWidget(target_copy, stretch=1)
 
-        sb_layout.addStretch()
+        target_icon = QLabel(device_section)
+        target_icon.setPixmap(icon_pixmap("i-refresh", C.FG_FAINT, 15))
+        device_layout.addWidget(target_icon)
+
+        foot_layout.addWidget(device_section)
+
+        user_card = QWidget(foot)
+        user_card.setObjectName("userCard")
+        user_card.setCursor(Qt.CursorShape.PointingHandCursor)
+        user_card.setToolTip("Perfil / login")
+        user_card.installEventFilter(self)
+        user_card.setStyleSheet(
+            f"#userCard {{ background: transparent;"
+            f" border-top: 1px solid {C.BORDER_SOFT}; }}")
+        user_layout = QHBoxLayout(user_card)
+        user_layout.setContentsMargins(8, 9, 8, 9)
+        user_layout.setSpacing(8)
+
+        user_avatar = QLabel("HM", user_card)
+        user_avatar.setFixedSize(32, 32)
+        user_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        user_avatar.setStyleSheet(
+            f"background: {C.rgba(C.NEON_PURP, 0.10)}; color: {C.NEON_PURP};"
+            f" border: 1px solid {C.rgba(C.NEON_PURP, 0.30)}; border-radius: 16px;"
+            f" font: 700 12px '{C.FONT_MONO_FAMILY}';")
+        user_layout.addWidget(user_avatar)
+
+        user_copy = QWidget(user_card)
+        user_copy.setStyleSheet("background: transparent;")
+        user_copy_layout = QVBoxLayout(user_copy)
+        user_copy_layout.setContentsMargins(0, 0, 0, 0)
+        user_copy_layout.setSpacing(0)
+        user_name = QLabel("Operador", user_copy)
+        user_name.setObjectName("profileName")
+        user_name.setStyleSheet(
+            f"color: {C.FG_CODE}; background: transparent;"
+            f" font: bold 12.5px '{C.FONT_UI_FAMILY}';")
+        user_copy_layout.addWidget(user_name)
+        user_role = QLabel("user · Sessão ativa", user_copy)
+        user_role.setObjectName("profileRole")
+        user_role.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: transparent;"
+            f" font: 10.5px '{C.FONT_UI_FAMILY}';")
+        user_copy_layout.addWidget(user_role)
+        user_layout.addWidget(user_copy, stretch=1)
+
+        switch_btn = QToolButton(user_card)
+        switch_btn.setObjectName("profileSwitchBtn")
+        switch_btn.setText("Trocar perfil")
+        switch_btn.setToolTip("Trocar perfil / login")
+        switch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        switch_btn.clicked.connect(self._show_auth_dialog)
+        switch_btn.setStyleSheet(
+            f"color: {C.NEON_CYAN}; background: transparent; border: none;"
+            f" font: 10px '{C.FONT_UI_FAMILY}';")
+        user_layout.addWidget(switch_btn)
+
+        online_dot = QLabel(user_card)
+        online_dot.setFixedSize(5, 5)
+        online_dot.setStyleSheet(
+            f"background: {C.NEON_GREEN}; border-radius: 2px;")
+        user_layout.addWidget(online_dot)
+
+        foot_layout.addWidget(user_card)
+        sb_layout.addWidget(foot)
 
     # ── Footer ───────────────────────────────────────────────────────
     def _build_footer(self, parent_layout: QBoxLayout) -> None:
         foot = QWidget()
-        foot.setFixedHeight(22)
-        foot.setStyleSheet(f"background: {C.BG_SIDEBAR};")
+        foot.setObjectName("statusbar")
+        foot.setFixedHeight(C.STATUSBAR_HEIGHT)
+        foot.setStyleSheet(
+            f"#statusbar {{ background: {C.BG_STATUS}; border-top: 1px solid {C.BORDER_NRM}; }}")
         foot_layout = QHBoxLayout(foot)
-        foot_layout.setContentsMargins(12, 0, 12, 0)
-        foot_layout.setSpacing(0)
+        foot_layout.setContentsMargins(14, 0, 14, 0)
+        foot_layout.setSpacing(16)
 
-        lbl = QLabel("Huawei Manager  \u2022  v2.0.0", foot)
-        lbl.setStyleSheet(f"color: {C.FG_DIM}; background: {C.BG_SIDEBAR}; "
-                          f"font: {C.FONT_CAPTION}px {C.FONT_UI_FAMILY};")
-        foot_layout.addWidget(lbl)
+        left = QWidget(foot)
+        left.setStyleSheet("background: transparent;")
+        left_layout = QHBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(7)
+
+        brand_icon = QLabel(left)
+        brand_icon.setPixmap(icon_pixmap("i-logo", C.NEON_CYAN, 16))
+        left_layout.addWidget(brand_icon)
+
+        lbl = QLabel("Huawei Manager", left)
+        lbl.setStyleSheet(
+            f"color: {C.FG_DIM}; background: transparent;"
+            f" font: 11.5px '{C.FONT_UI_FAMILY}';")
+        left_layout.addWidget(lbl)
+
+        sep1 = QFrame(left)
+        sep1.setFixedSize(1, 9)
+        sep1.setStyleSheet(f"background: {C.BORDER_NRM}; border: none;")
+        left_layout.addWidget(sep1)
+
+        ver = QLabel("v2.0.0", left)
+        ver.setStyleSheet(
+            f"color: {C.FG_FAINT}; background: transparent;"
+            f" font: 11px '{C.FONT_MONO_FAMILY}';")
+        left_layout.addWidget(ver)
+        foot_layout.addWidget(left)
 
         foot_layout.addStretch()
 
+        secure = QWidget(foot)
+        secure.setStyleSheet("background: transparent;")
+        secure_layout = QHBoxLayout(secure)
+        secure_layout.setContentsMargins(0, 0, 0, 0)
+        secure_layout.setSpacing(3)
+
+        lock = QLabel(secure)
+        lock.setPixmap(icon_pixmap("i-lock", C.NEON_GREEN, 13))
+        secure_layout.addWidget(lock)
+
+        secure_lbl = QLabel("Conexão segura", secure)
+        secure_lbl.setStyleSheet(
+            f"color: {C.NEON_GREEN}; background: transparent;"
+            f" font: 11px '{C.FONT_UI_FAMILY}';")
+        secure_layout.addWidget(secure_lbl)
+        foot_layout.addWidget(secure)
+
+        sep2 = QFrame(foot)
+        sep2.setFixedSize(1, 9)
+        sep2.setStyleSheet(f"background: {C.BORDER_NRM}; border: none;")
+        foot_layout.addWidget(sep2)
+
         self.clock_lbl = QLabel(foot)
-        self.clock_lbl.setStyleSheet(f"color: {C.NEON_PURP}; background: {C.BG_SIDEBAR}; "
-                                     f"font: {C.FONT_CAPTION}px {C.FONT_UI_FAMILY};")
+        self.clock_lbl.setStyleSheet(
+            f"color: {C.FG_DIM}; background: transparent;"
+            f" font: 11px '{C.FONT_MONO_FAMILY}';")
         foot_layout.addWidget(self.clock_lbl, alignment=Qt.AlignmentFlag.AlignRight)
 
         parent_layout.addWidget(foot)
@@ -633,6 +953,44 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             self.pages[key] = page
             if self._page_container is not None:
                 self._page_container.addWidget(page)
+            scale_all_inline_styles(C.ui_zoom())
+        if key == "topology":
+            self._wire_connection_widgets()
+
+    def _wire_connection_widgets(self) -> None:
+        """Faz status_dot/lbl/conn_btn apontarem para a faixa da Topologia."""
+        topo = self._topology_tab()
+        if topo is None:
+            return
+        state = topo.state
+        if state.conn_dot is not None:
+            self.status_dot = state.conn_dot
+        if state.conn_lbl is not None:
+            self.status_lbl = state.conn_lbl
+        if state.conn_btn is not None:
+            self.conn_btn = state.conn_btn
+        self._apply_conn_state()
+
+    def _apply_conn_state(self) -> None:
+        state = self._conn_state
+        color = str(state["color"])
+        self.status_dot.setStyleSheet(
+            f"color: {color}; background: {color}; border-radius: 3px;")
+        self.status_lbl.setText(str(state["text"]))
+        self.conn_btn.setText(str(state["btn"]))
+        self.conn_btn.setEnabled(not bool(state["disabled"]))
+
+        # Cor dos nós: azul neon para o device conectado (PR #4).
+        canvas = None
+        if getattr(self, "_tabs", None):
+            canvas = self._topo_canvas_widget()
+        if canvas is not None:
+            connected_id = None
+            if "DESCONECTAR" in str(state["btn"]).upper():
+                device = self._get_selected_device()
+                if device is not None:
+                    connected_id = device.id
+            canvas.set_connected_device(connected_id)
 
     def _toggle_mock_mode(self) -> bool:
         """Alterna o modo probe global (Real/Mock) — injetado no TabContext."""
@@ -883,6 +1241,11 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             if status_lbl is not None:
                 status_lbl.setText(f"Inventário: {len(self._devices)} devices")
 
+        context_lbl = getattr(self, "page_context_lbl", None)
+        if context_lbl is not None:
+            td = tab_by_key(self._tabs, key)
+            context_lbl.setText(td.label if td is not None else key)
+
     def _rebuild_page(self, key: str) -> None:
         td = tab_by_key(self._tabs, key)
         if td is not None:
@@ -933,7 +1296,34 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
                     return
         self._rearm_adaptive_timer()
 
+    # ── Perfil / login ────────────────────────────────────────────────
+    def _update_profile_labels(self) -> None:
+        """Sincroniza topbar/sidebar com o papel RBAC atual."""
+        role = getattr(self, "_access_level", "user") or "user"
+        name = self.findChild(QLabel, "profileName")
+        role_lbl = self.findChild(QLabel, "profileRole")
+        if name is not None:
+            name.setText("Operador")
+        if role_lbl is not None:
+            role_lbl.setText(f"{role} · Sessão ativa")
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """O card inteiro da sidebar abre o login de perfil."""
+        if (
+            isinstance(watched, QWidget)
+            and watched.objectName() == "userCard"
+            and event.type() == QEvent.Type.MouseButtonPress
+        ):
+            self._show_auth_dialog()
+            return True
+        return super().eventFilter(watched, event)
+
     # ── Tema ──────────────────────────────────────────────────────────
+    def _on_zoom_changed(self, value: int) -> None:
+        factor = max(50, min(150, value)) / 100
+        C.set_ui_zoom(factor)
+        apply_theme(self._theme, zoom=factor)
+
     def _toggle_theme(self) -> None:
         if self._theme_toggling:
             return
@@ -948,9 +1338,18 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         active_page = self._current_page
 
         self._theme_toggling = True
-        self._theme = "light" if self._theme == "dark" else "dark"
+        themes = ["dark", "light", "huawei"]
+        idx = themes.index(self._theme) if self._theme in themes else 0
+        self._theme = themes[(idx + 1) % len(themes)]
+
+        try:
+            settings = _preferences()
+            settings.setValue("theme", self._theme)
+        except Exception:
+            pass
+
         set_theme(self._theme)
-        apply_theme(self._theme)
+        apply_theme(self._theme, zoom=C.ui_zoom())
         # Feedback visual durante rebuild
         if status_lbl:
             status_lbl.setText("Reconstruindo tema…")
@@ -975,11 +1374,98 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             if btn:
                 btn._activate()
                 self._active_btn = btn
+        self._update_theme_btn_label()
         theme_btn = getattr(self, "theme_btn", None)
         if theme_btn:
-            theme_btn.setText("\u263c" if self._theme == "dark" else "\u263e")
             theme_btn.setEnabled(False)
         QTimer.singleShot(1500, self._unlock_theme)
+
+    def _update_theme_btn_label(self) -> None:
+        theme_btn = getattr(self, "theme_btn", None)
+        if theme_btn is None:
+            return
+        labels = {
+            "dark": ("Escuro", "Alternar tema (atual: Escuro)", "i-moon"),
+            "light": ("Claro", "Alternar tema (atual: Claro)", "i-sun"),
+            "huawei": ("Huawei", "Alternar tema (atual: Huawei Theme)", "i-zap"),
+        }
+        text, tip, icon_id = labels.get(
+            self._theme, ("Escuro", "Alternar tema", "i-moon"))
+        theme_btn.setText(text)
+        theme_btn.setToolTip(tip)
+        theme_btn.setIcon(svg_icon(icon_id, C.NEON_PURP, 16))
+
+    def _toggle_maximize(self) -> None:
+        """Alterna a janela entre maximizada e tamanho padrão."""
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def show_drawer(
+        self,
+        title: str = "Descartar configuração?",
+        message: str = "",
+        on_confirm: Callable[[], None] | None = None,
+        on_cancel: Callable[[], None] | None = None,
+        confirm_text: str = "Confirmar",
+        cancel_text: str = "Cancelar",
+        eyebrow: str = "CONFIRMAÇÃO",
+        is_danger: bool = True,
+    ) -> None:
+        """Exibe o drawer lateral deslizante sobre a janela principal."""
+        drawer = getattr(self, "_drawer", None)
+        if drawer is not None:
+            drawer.open_drawer(
+                title=title,
+                message=message,
+                on_confirm=on_confirm,
+                on_cancel=on_cancel,
+                confirm_text=confirm_text,
+                cancel_text=cancel_text,
+                eyebrow=eyebrow,
+                is_danger=is_danger,
+            )
+
+    def resizeEvent(self, event) -> None:
+        """Garante que overlays e o drawer redimensionem com a janela."""
+        super().resizeEvent(event)
+        drawer = getattr(self, "_drawer", None)
+        if drawer is not None:
+            drawer.sync_geometry()
+        # Responsividade do topbar: oculta elementos secundários em telas estreitas.
+        try:
+            w = self.width()
+            if hasattr(self, "search_box") and self.search_box is not None:
+                self.search_box.setVisible(w >= 720)
+            if hasattr(self, "topbar_crumb") and self.topbar_crumb is not None:
+                self.topbar_crumb.setVisible(w >= 900)
+            if hasattr(self, "status_lbl") and self.status_lbl is not None:
+                self.status_lbl.setVisible(w >= 600)
+            if hasattr(self, "conn_btn") and self.conn_btn is not None:
+                # Preserva o estado conectado: o resize não pode transformar
+                # "DESCONECTAR" em "CONECTAR" (is_alive é a fonte autoritativa).
+                sb = getattr(self, "_sb", None)
+                connected = (bool(sb.is_alive()) if sb is not None
+                             else "DESCONECTAR" in self.conn_btn.text())
+                self.conn_btn.setText(
+                    "" if w < 600
+                    else ("  DESCONECTAR  " if connected else "  CONECTAR  ")
+                )
+            if hasattr(self, "topbar_layout") and self.topbar_layout is not None:
+                margin = 10 if w < 600 else 20
+                spacing = 8 if w < 600 else 18
+                self.topbar_layout.setContentsMargins(margin, 0, margin, 0)
+                self.topbar_layout.setSpacing(spacing)
+                from PySide6.QtWidgets import QBoxLayout
+                if w < 600:
+                    self.topbar_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+                    self.topbar.setMinimumHeight(120)
+                else:
+                    self.topbar_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+                    self.topbar.setMinimumHeight(C.TOPBAR_HEIGHT)
+        except Exception:
+            pass
 
     def _unlock_theme(self) -> None:
         self._theme_toggling = False
@@ -1048,6 +1534,15 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         if old:
             old.setParent(None)
             old.deleteLater()
+        # O ConfirmDrawer é filho da janela (não do centralWidget), portanto
+        # não é destruído junto com a UI antiga. Descartar explicitamente
+        # evita acumular um drawer invisível a cada troca de tema.
+        old_drawer = getattr(self, "_drawer", None)
+        if old_drawer is not None:
+            old_drawer.hide()
+            old_drawer.setParent(None)
+            old_drawer.deleteLater()
+            self._drawer = None
         self.content = None
         self._page_container = None
         from PySide6.QtCore import QCoreApplication

@@ -11,7 +11,6 @@ from __future__ import annotations
 from PySide6.QtWidgets import QApplication
 
 import huawei_manager.constants as C
-from huawei_manager.widgets.neon_button import NeonButton
 from huawei_manager.widgets.neon_entry import output_text
 
 
@@ -70,30 +69,35 @@ class TestOutputThemeAware:
 
 
 class TestNeonButtonThemeAware:
-    def test_active_bg_derived_from_input(self):
-        QApplication.instance() or QApplication([])
-        btn = NeonButton(None, "x", None, C.NEON_CYAN)
-        btn._active = True
-        btn._apply_style()
-        css = btn.styleSheet()
-        assert f"background-color: {C.BG_INPUT}" in css
-        assert "#1a1a3a" not in css
+    def test_active_bg_painted_with_gradient(self):
+        import inspect
 
-    def test_hover_bg_derived_from_input(self):
-        QApplication.instance() or QApplication([])
-        btn = NeonButton(None, "x", None, C.NEON_CYAN)
-        btn._apply_style()
-        css = btn.styleSheet()
-        assert f"background-color: {C.BG_INPUT}" in css.split("hover")[1]
-        assert "#1a1a3e" not in css
+        from huawei_manager.widgets import neon_button
+        source = inspect.getsource(neon_button.NeonButton.paintEvent)
+        # Estado ativo: gradiente cyan-soft → transparente (dark) e
+        # #e0e0e0 no light — nada de BG_INPUT/#1a1a3a hardcoded.
+        assert "QLinearGradient" in source
+        assert "0.09" in source
+        assert "#e0e0e0" in source
+        assert "#1a1a3a" not in source
 
-    def test_focus_rule_border_left(self):
-        QApplication.instance() or QApplication([])
-        btn = NeonButton(None, "x", None, C.NEON_CYAN)
-        btn._apply_style()
-        css = btn.styleSheet()
-        assert "NeonButton:focus" in css
-        assert "border-left: 4px solid" in css
+    def test_hover_uses_surface_hover(self):
+        import inspect
+
+        from huawei_manager.widgets import neon_button
+        source = inspect.getsource(neon_button.NeonButton.paintEvent)
+        assert "_C.BG_HOVER" in source
+        assert "#e4e4e4" in source
+        assert "#1a1a3e" not in source
+
+    def test_focus_ring_and_accent_bar(self):
+        import inspect
+
+        from huawei_manager.widgets import neon_button
+        source = inspect.getsource(neon_button.NeonButton.paintEvent)
+        assert "hasFocus" in source
+        assert "_C.NAV_ACCENT_BAR_W" in source
+        assert "drawRoundedRect" in source
 
     def test_action_button_focus_border_color(self):
         from huawei_manager.widgets.neon_button import ActionButton
@@ -125,7 +129,7 @@ class TestFocusRules:
         assert "QListWidget:focus" in QSS_DARK
         assert "border-color: #00e5ff" in QSS_DARK
         assert "QListWidget:focus" in QSS_LIGHT
-        assert "border-color: #0098a0" in QSS_LIGHT
+        assert f"border-color: {C.NEON_CYAN_L}" in QSS_LIGHT
 
     def test_services_qss_listwidget_focus_paired(self):
         import inspect
@@ -179,9 +183,17 @@ class TestTemplatesAccessible:
 
 class TestNoPixelSize:
     def test_no_setpixelsize_in_src(self):
-        import subprocess
-        result = subprocess.run(
-            ["grep", "-rn", "pixelSize", "src/huawei_manager/"],
-            capture_output=True, text=True
-        )
-        assert result.returncode == 1, f"pixelSize found: {result.stdout}"
+        # Implementação em Python puro: ``grep`` não existe no Windows e o
+        # teste falhava por ambiente, não por regressão real.
+        from pathlib import Path
+
+        src = Path(__file__).resolve().parents[1] / "src" / "huawei_manager"
+        hits = [
+            f"{path.relative_to(src)}:{lineno}: {line.strip()}"
+            for path in src.rglob("*.py")
+            for lineno, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if "pixelSize" in line
+        ]
+        assert not hits, "pixelSize found:\n" + "\n".join(hits)

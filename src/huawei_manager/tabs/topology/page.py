@@ -9,13 +9,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 import huawei_manager.constants as C
 from huawei_manager.sdn_controller.authz import role_meets
 from huawei_manager.tabs import _ui
 from huawei_manager.topology import TopologyCanvas
 from huawei_manager.widgets.elide_label import ElideLabel
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 
 from .state import TopologyState
@@ -44,45 +46,48 @@ class TopologyTab:
 
         p = _ui.page_frame("topology")
         _ui.page_title(p, "Topologia / Devices", C.NEON_AMBER,
-                       "Cadastro manual + alvo SSH clicavel")
+                       "Cadastro manual + alvo SSH clicável")
 
-        ctrl = QWidget(p)
-        ctrl.setStyleSheet(f"background: {C.BG_CARD};")
+        ctrl = QFrame(p)
+        ctrl.setObjectName("topoControlBar")
+        ctrl.setStyleSheet(
+            f"#topoControlBar {{ background: {C.BG_SURFACE_2};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 10px; }}")
+        ctrl.setMinimumHeight(56)
         ctrl_layout = QHBoxLayout(ctrl)
-        ctrl_layout.setContentsMargins(0, 0, 0, 0)
+        ctrl_layout.setContentsMargins(20, 9, 20, 9)
         _ui.page_layout(p).addWidget(ctrl)
+        _ui.page_layout(p).addSpacing(10)
 
         access = ctx.role()
-        admin_label = "\U0001f512  Acesso"
-        if role_meets(access, "tecnico"):
-            admin_label = ("\U0001f513  Sair (Admin)" if access == "admin"
-                           else "\U0001f6e0  Sair (Tecnico)")
-        admin_btn = action_button(ctrl, admin_label,
-                                  ctx.show_auth_dialog, C.NEON_PURP)
-        state.admin_btn = admin_btn
-        ctrl_layout.addWidget(admin_btn)
-        ctrl_layout.addSpacing(8)
 
         if role_meets(access, "tecnico"):
-            cad_btn = action_button(ctrl, "\u2795  Cadastrar Dispositivo",
+            cad_btn = action_button(ctrl, "Cadastrar Dispositivo",
                                     lambda: ctx.show_device_dialog(),
-                                    C.NEON_CYAN)
+                                    C.NEON_CYAN, variant="outline")
+            cad_btn.setIcon(icon("i-plus", C.NEON_CYAN, 16))
+            cad_btn.setIconSize(QSize(16, 16))
             ctrl_layout.addWidget(cad_btn)
             ctrl_layout.addSpacing(8)
 
-        btn_refresh = action_button(ctrl, "\u21bb  Atualizar",
+        btn_refresh = action_button(ctrl, "Atualizar",
                                     lambda: ctx.spawn_io(ctx.refresh_devices),
                                     C.NEON_AMBER)
+        btn_refresh.setIcon(icon("i-refresh", C.NEON_AMBER, 16))
+        btn_refresh.setIconSize(QSize(16, 16))
         ctrl_layout.addWidget(btn_refresh)
         ctrl_layout.addSpacing(8)
-        btn_back = action_button(ctrl, "\u2716  Voltar",
-                                 ctx.clear_device_target, C.NEON_PURP)
+        btn_back = action_button(ctrl, "Voltar",
+                                 ctx.clear_device_target, C.NEON_PURP,
+                                 variant="ghost")
+        btn_back.setIcon(icon("i-arrow-left", C.NEON_PURP, 16))
+        btn_back.setIconSize(QSize(16, 16))
         ctrl_layout.addWidget(btn_back)
 
         ctrl_layout.addStretch()
 
         info_lbl = ElideLabel("  Nenhum device selecionado", ctrl)
-        info_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        info_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 12.5))
         info_lbl.setMinimumWidth(220)
         state.device_info_lbl = info_lbl
         ctrl_layout.addWidget(info_lbl)
@@ -95,14 +100,14 @@ class TopologyTab:
             on_delete=ctx.delete_device,
         )
         state.topo_canvas = canvas
-
         current_devices = list(ctx.devices())
         if current_devices:
             canvas.set_access(access)
             canvas.update_devices(current_devices)
-            status_lbl = QLabel(f"Inventário: {len(current_devices)} devices", p)
+            status_lbl = _ui.chip(p, f"Inventário: {len(current_devices)} devices", C.NEON_AMBER)
         else:
-            status_lbl = QLabel("Inventário: 0 devices", p)
+            status_lbl = _ui.chip(p, "Inventário: 0 devices", C.NEON_AMBER)
+        status_lbl.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
 
         selected = ctx.device()
         if selected:
@@ -110,10 +115,47 @@ class TopologyTab:
             info_lbl.setText(f"  {selected.name} ({selected.host})")
 
         _ui.page_layout(p).addWidget(canvas, stretch=1)
-        status_lbl.setStyleSheet(_ui.css_label(C.NEON_AMBER, C.BG_CARD, 10))
+        _ui.page_layout(p).addSpacing(8)
+
         state.device_status_lbl = status_lbl
         _ui.page_layout(p).addWidget(status_lbl)
         _ui.page_layout(p).addSpacing(4)
+
+        # Faixa única de conexão — vive somente nesta aba (Ciclo 2).
+        conn_bar = QFrame(p)
+        conn_bar.setObjectName("topoConnBar")
+        conn_bar.setFixedHeight(44)
+        conn_layout = QHBoxLayout(conn_bar)
+        conn_layout.setContentsMargins(12, 0, 12, 0)
+        conn_layout.setSpacing(8)
+        conn_layout.addStretch()
+
+        conn_dot = QLabel(conn_bar)
+        conn_dot.setObjectName("topologyConnDot")
+        conn_dot.setFixedSize(6, 6)
+        state.conn_dot = conn_dot
+        conn_layout.addWidget(conn_dot)
+
+        conn_lbl = QLabel("Desconectado", conn_bar)
+        conn_lbl.setObjectName("topologyConnLbl")
+        conn_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 12.5))
+        conn_lbl.setMinimumWidth(220)
+        state.conn_lbl = conn_lbl
+        conn_layout.addWidget(conn_lbl)
+        conn_layout.addSpacing(8)
+
+        toggle = ctx.toggle_connect
+        conn_btn = action_button(
+            conn_bar, "  CONECTAR  ",
+            (lambda: toggle()) if toggle else (lambda: None),
+            C.NEON_CYAN, variant="outline")
+        conn_btn.setObjectName("topologyConnBtn")
+        conn_btn.setIcon(icon("i-power", C.NEON_CYAN, 16))
+        conn_btn.setIconSize(QSize(16, 16))
+        state.conn_btn = conn_btn
+        conn_layout.addWidget(conn_btn)
+
+        _ui.page_layout(p).addWidget(conn_bar)
 
         ctx.spawn_io(ctx.refresh_devices)
         return p
@@ -123,5 +165,7 @@ class TopologyTab:
         self.state.topo_canvas = None
         self.state.device_info_lbl = None
         self.state.device_status_lbl = None
-        self.state.admin_btn = None
+        self.state.conn_dot = None
+        self.state.conn_lbl = None
+        self.state.conn_btn = None
         self._ctx = None

@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QWidget
 
 import huawei_manager.constants as C
 from huawei_manager.tabs import _ui
 from huawei_manager.tabs.config.handlers import ConfigHandlers
 from huawei_manager.tabs.config.state import ConfigState
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 from huawei_manager.widgets.neon_entry import output_text
 
@@ -55,9 +57,11 @@ class ConfigTab:
         _ui.page_layout(p).addWidget(state.out, stretch=1)
         _ui.page_layout(p).addSpacing(10)
 
-        btn = action_button(p, "↻  Carregar Configuração Atual",
+        btn = action_button(p, "Carregar Configuração Atual",
                             lambda: self.fetch_config(), C.NEON_CYAN)
-        _ui.page_layout(p).addWidget(btn)
+        btn.setIcon(icon("i-refresh", C.NEON_CYAN, 16))
+        btn.setIconSize(QSize(16, 16))
+        _ui.page_layout(p).addWidget(btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
         return p
 

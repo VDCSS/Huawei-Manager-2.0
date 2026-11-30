@@ -101,29 +101,32 @@ def _topology_module() -> TabModule:
     return TopologyTab()
 
 
+# Ícones/cores seguem o sprite SVG e os --item-color do MVP:
+# Dashboard=cyan, Dispositivos=amber, Ferramentas=purple, Admin=magenta
+# (grupos do registry ↔ grupos .nav__label do index.html).
 _TAB_META: tuple[_TabMeta, ...] = (
-    _TabMeta("home", "Dashboard", "\U0001f3e0", C.NEON_CYAN, "DASHBOARD",
+    _TabMeta("home", "Visão geral", "i-home", C.NEON_CYAN, "DASHBOARD",
              "Visão geral do sistema", "Ctrl+1", module_factory=_home_module),
-    _TabMeta("topology", "Topologia / Devices", "\U0001f5fa", C.NEON_AMBER, "DISPOSITIVOS",
+    _TabMeta("topology", "Topologia / Devices", "i-target", C.NEON_AMBER, "DISPOSITIVOS",
              "Visualizar e gerenciar dispositivos", "Ctrl+2", module_factory=_topology_module),
-    _TabMeta("config", "Config Atual", "\U0001f4cb", C.NEON_CYAN, "DISPOSITIVOS",
+    _TabMeta("config", "Config Atual", "i-file-text", C.NEON_AMBER, "DISPOSITIVOS",
              "Exibir configuração atual do roteador", "Ctrl+3", module_factory=_config_module),
-    _TabMeta("basic-config", "Config Básica", "configurar", C.NEON_AMBER, "DISPOSITIVOS",
+    _TabMeta("basic-config", "Config Básica", "i-settings", C.NEON_AMBER, "DISPOSITIVOS",
              "Configuração básica do dispositivo (admin)", "Ctrl+Shift+3",
              module_factory=_basic_config_module, min_role="admin"),
-    _TabMeta("route", "Roteamento", "\U0001f310", C.NEON_CYAN, "DISPOSITIVOS",
+    _TabMeta("route", "Roteamento", "i-route", C.NEON_AMBER, "DISPOSITIVOS",
              "Tabela de roteamento", "Ctrl+4", module_factory=_route_module),
-    _TabMeta("arp", "Tabela ARP", "\U0001f4e1", C.NEON_CYAN, "DISPOSITIVOS",
+    _TabMeta("arp", "Tabela ARP", "i-radio", C.NEON_AMBER, "DISPOSITIVOS",
              "Tabela ARP", "Ctrl+5", module_factory=_arp_module),
-    _TabMeta("info", "Info do Sistema", "\U0001f4bb", C.NEON_MAG, "DISPOSITIVOS",
+    _TabMeta("info", "Info do Sistema", "i-cpu", C.NEON_AMBER, "DISPOSITIVOS",
              "Informações do sistema", "Ctrl+6", module_factory=_info_module),
-    _TabMeta("cmd", "Editor de Comandos", "⌨", C.NEON_MAG, "FERRAMENTAS",
+    _TabMeta("cmd", "Editor de Comandos", "i-terminal", C.NEON_PURP, "FERRAMENTAS",
              "Executar comandos personalizados", "Ctrl+7", module_factory=_cmd_module),
-    _TabMeta("backup", "Backup", "\U0001f4be", C.NEON_PURP, "FERRAMENTAS",
+    _TabMeta("backup", "Backup", "i-archive", C.NEON_PURP, "FERRAMENTAS",
              "Gerenciar backups de configuração", "Ctrl+8", module_factory=_backup_module),
-    _TabMeta("services", "Servicos", "raio", C.NEON_AMBER, "FERRAMENTAS",
+    _TabMeta("services", "Serviços", "i-gauge", C.NEON_PURP, "FERRAMENTAS",
              "Gerenciar serviços do roteador", "Ctrl+9", module_factory=_services_module),
-    _TabMeta("manutencao", "Manutencao", "\U0001f6e0", C.NEON_MAG, "ADMINISTRACAO",
+    _TabMeta("manutencao", "Manutenção", "i-wrench", C.NEON_MAG, "ADMINISTRAÇÃO",
              "Ferramentas de manutenção", "Ctrl+0",
              module_factory=_manutencao_module),
 )

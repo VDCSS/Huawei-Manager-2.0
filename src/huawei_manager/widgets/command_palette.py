@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -24,12 +24,14 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 import huawei_manager.constants as C
 from huawei_manager.widgets.helpers import _css_font
+from huawei_manager.widgets.icons import icon
 
 if TYPE_CHECKING:
     from huawei_manager._protocols import AppCoreProtocol
@@ -107,30 +109,96 @@ class CommandPalette(QFrame):
         # Card central
         self._card = QFrame(self)
         self._card.setObjectName("CommandPaletteCard")
-        self._card.setFixedWidth(560)
+        self._card.setMinimumWidth(320)
+        self._card.setMaximumWidth(560)
         card_layout = QVBoxLayout(self._card)
         card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(0)
 
         # Search input
+        search_row = QHBoxLayout()
+        search_row.setContentsMargins(0, 0, 0, 0)
+        search_row.setSpacing(8)
+
         self._search = QLineEdit(self._card)
         self._search.setObjectName("CommandPaletteSearch")
         self._search.setPlaceholderText("Digite para filtrar comandos… (Ctrl+K para fechar)")
         self._search.setClearButtonEnabled(True)
+        self._search.setMinimumHeight(46)
         self._search.textChanged.connect(self._on_search_changed)
         self._search.installEventFilter(self)
-        card_layout.addWidget(self._search)
+        search_row.addWidget(self._search, stretch=1)
+
+        self._close_text_btn = QPushButton("Fechar", self._card)
+        self._close_text_btn.setObjectName("paletteCloseTextBtn")
+        self._close_text_btn.setMinimumHeight(46)
+        self._close_text_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._close_text_btn.setToolTip("Fechar")
+        self._close_text_btn.setAccessibleName("Fechar")
+        self._close_text_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent;
+                color: {C.FG_DIM};
+                border: 1px solid {C.BORDER_NRM};
+                border-radius: 6px;
+                padding: 0 14px;
+                font: 500 13px '{C.FONT_UI_FAMILY}';
+            }}
+            QPushButton:hover {{
+                background: {C.BG_HOVER};
+                color: {C.FG_MAIN};
+                border-color: {C.BORDER_STRONG};
+            }}
+        """)
+        self._close_text_btn.clicked.connect(self.hide)
+        search_row.addWidget(self._close_text_btn)
+
+        self._close_btn = QPushButton(self._card)
+        self._close_btn.setObjectName("paletteCloseBtn")
+        self._close_btn.setFixedSize(46, 46)
+        self._close_btn.setIcon(icon("i-x", C.FG_DIM, 16))
+        self._close_btn.setIconSize(QSize(16, 16))
+        self._close_btn.setToolTip("Fechar")
+        self._close_btn.setAccessibleName("Fechar")
+        self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._close_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent;
+                color: {C.FG_DIM};
+                border: 1px solid {C.BORDER_NRM};
+                border-radius: 6px;
+            }}
+            QPushButton:hover {{
+                background: {C.BG_HOVER};
+                color: {C.NEON_RED};
+                border-color: {C.BORDER_STRONG};
+            }}
+            QPushButton:focus {{
+                outline: 2px solid {C.NEON_RED};
+            }}
+        """)
+        self._close_btn.clicked.connect(self.hide)
+        search_row.addWidget(self._close_btn)
+        # Aliases
+        self.close_btn = self._close_btn
+        self._close_button = self._close_btn
+        self.close_button = self._close_btn
+        self.close_text_button = self._close_text_btn
+        self._close_text_button = self._close_text_btn
+
+        card_layout.addLayout(search_row)
 
         # Separador
         sep = QFrame(self._card)
         sep.setFixedHeight(1)
-        sep.setStyleSheet(f"background: {C.BORDER_NRM}; border: none;")
+        sep.setStyleSheet(f"background: {C.BORDER_SOFT}; border: none;")
         card_layout.addWidget(sep)
 
         # Lista de resultados
         self._list = QListWidget(self._card)
         self._list.setObjectName("CommandPaletteList")
         self._list.setFrameShape(QFrame.Shape.NoFrame)
+        self._list.setMinimumHeight(280)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
@@ -145,39 +213,44 @@ class CommandPalette(QFrame):
         self._card.setStyleSheet(f"""
             #CommandPaletteCard {{
                 background: {C.BG_CARD};
-                border: 1px solid {C.BORDER_NRM};
-                border-radius: 8px;
+                border: 1px solid {C.BORDER_STRONG};
+                border-radius: 14px;
             }}
             #CommandPaletteSearch {{
                 background: {C.BG_INPUT};
                 color: {C.FG_MAIN};
                 border: none;
-                border-radius: 6px;
-                padding: 10px 14px;
+                border-bottom: 1px solid {C.BORDER_SOFT};
+                border-top-left-radius: 14px;
+                border-top-right-radius: 14px;
+                padding: 12px 16px;
                 font: {_css_font(C.FONT_UI_MEDIUM)};
                 selection-background-color: {C.NEON_CYAN};
                 selection-color: {C.BG_BASE};
             }}
             #CommandPaletteSearch:focus {{
-                border: 2px solid {C.NEON_CYAN};
+                border-bottom: 1px solid {C.NEON_CYAN};
             }}
             #CommandPaletteList {{
                 background: {C.BG_CARD};
                 color: {C.FG_MAIN};
                 border: none;
+                border-bottom-left-radius: 14px;
+                border-bottom-right-radius: 14px;
                 outline: none;
+                padding: 6px;
                 font: {_css_font(C.FONT_UI_MEDIUM)};
             }}
             #CommandPaletteList::item {{
-                padding: 10px 14px;
-                border-bottom: 1px solid {C.BORDER_NRM};
+                padding: 8px 10px;
+                border-radius: 6px;
+            }}
+            #CommandPaletteList::item:hover {{
+                background: {C.BG_HOVER};
             }}
             #CommandPaletteList::item:selected {{
-                background: {C.NEON_CYAN};
-                color: {C.BG_BASE};
-            }}
-            #CommandPaletteList::item:last {{
-                border-bottom: none;
+                background: {C.rgba(C.NEON_CYAN, 0.10)};
+                color: {C.NEON_CYAN};
             }}
         """)
 
@@ -245,23 +318,25 @@ class CommandPalette(QFrame):
 
     def _make_item_widget(self, cmd: Command) -> QWidget:
         widget = QWidget()
+        widget.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(12, 8, 12, 8)
-        layout.setSpacing(2)
+        layout.setSpacing(3)
 
         # Linha principal: label + shortcut
         top_layout = QHBoxLayout()
         top_layout.setContentsMargins(0, 0, 0, 0)
 
         lbl = QLabel(cmd.label)
-        lbl.setStyleSheet(f"color: {C.FG_MAIN}; font: {_css_font(C.FONT_UI_MEDIUM)};")
+        lbl.setStyleSheet(f"color: {C.FG_MAIN}; background: transparent; font: {_css_font(C.FONT_UI_MEDIUM)};")
         top_layout.addWidget(lbl)
 
         if cmd.shortcut:
             shortcut_lbl = QLabel(cmd.shortcut)
             shortcut_lbl.setStyleSheet(
                 f"color: {C.FG_DIM}; font: {C.FONT_CAPTION}px '{C._FONT_UI_FAMILY}'; "
-                f"background: {C.BG_INPUT}; padding: 2px 6px; border-radius: 3px;"
+                f"background: {C.BG_SURFACE_3}; border: 1px solid {C.BORDER_SOFT};"
+                f" padding: 1px 6px; border-radius: 4px;"
             )
             top_layout.addWidget(shortcut_lbl, alignment=Qt.AlignmentFlag.AlignRight)
 
@@ -271,14 +346,18 @@ class CommandPalette(QFrame):
         # Description
         if cmd.description:
             desc = QLabel(cmd.description)
-            desc.setStyleSheet(f"color: {C.FG_DIM}; font: {C.FONT_CAPTION}px '{C._FONT_UI_FAMILY}';")
+            desc.setStyleSheet(
+                f"color: {C.FG_DIM}; background: transparent;"
+                f" font: {C.FONT_CAPTION}px '{C._FONT_UI_FAMILY}';")
             layout.addWidget(desc)
 
         # Category badge
         cat = QLabel(cmd.category)
         cat.setStyleSheet(
             f"color: {C.NEON_CYAN}; font: {C.FONT_CAPTION}px '{C._FONT_UI_FAMILY}'; "
-            f"background: {C.BG_INPUT}; padding: 1px 6px; border-radius: 3px;"
+            f"background: {C.rgba(C.NEON_CYAN, 0.09)};"
+            f" border: 1px solid {C.rgba(C.NEON_CYAN, 0.30)};"
+            f" padding: 1px 6px; border-radius: 6px;"
         )
         cat.setAlignment(Qt.AlignmentFlag.AlignRight)
         layout.addWidget(cat, alignment=Qt.AlignmentFlag.AlignRight)
@@ -304,12 +383,39 @@ class CommandPalette(QFrame):
                 (geo.width() - self._card.width()) // 2,
                 40
             )
+        # Guarda o widget com foco para devolver ao fechar
+        self._previous_focus = QApplication.focusWidget()
         self._search.clear()
         self._search.setFocus()
         self._filtered_commands = [c for c in self._all_commands if c.enabled]
         self._refresh_list()
         if self._filtered_commands:
             self._list.setCurrentRow(0)
+
+    def hide(self) -> None:
+        # Limpa estado de busca ao fechar
+        try:
+            self._search.clear()
+        except Exception:
+            pass
+        prev = getattr(self, "_previous_focus", None)
+        super().hide()
+        # Devolve o foco ao elemento que abriu o modal
+        try:
+            if prev is not None and prev.isVisible():
+                prev.setFocus()
+        except Exception:
+            pass
+
+    def mousePressEvent(self, event) -> None:
+        try:
+            if not self._card.geometry().contains(event.pos()):
+                self.hide()
+                event.accept()
+                return
+        except Exception:
+            pass
+        super().mousePressEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()

@@ -290,7 +290,7 @@ def test_napalm_preview_falha_fail_closed(monkeypatch) -> None:
     executor.apply.assert_not_called()
     # recusa explícita: NUNCA fallback silencioso para Netmiko
     ctx.sb.send_service_commands.assert_not_called()
-    assert any("preview" in t.lower() and "x" in t for t in _writes(st))
+    assert any("preview" in t.lower() and "Erro: NAPALM: preview" in t for t in _writes(st))
     blocked = [e for e in audit.entries if e["status"] == "blocked"]
     assert len(blocked) == 1
     assert "preview falhou" in blocked[0]["reason"]
@@ -311,7 +311,7 @@ def test_napalm_diff_vazio_sem_apply(monkeypatch) -> None:
     executor.apply.assert_not_called()
     ctx.sb.send_service_commands.assert_not_called()
     assert bridge.payloads == []            # nenhum diálogo para diff vazio
-    assert any("Sem mudancas a aplicar" in t for t in _writes(st))
+    assert any("Sem mudanças a aplicar" in t for t in _writes(st))
 
 
 # ══════════════════════════════════════════════════════════════════════

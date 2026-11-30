@@ -62,8 +62,9 @@ src/huawei_manager/
 ├── app.py              # QMainWindow — app core + mixin inheritance
 ├── app_threading.py    # ThreadingMixin — dispatch, spawn_io, poll queue
 ├── _protocols.py       # AppCoreProtocol — type contract for 11 mixins
-├── widgets/            # ActionButton, NeonButton, helpers de widget
-├── _app.py             # QSS dark/light themes, apply_theme(), get_qt_app()
+├── widgets/            # ActionButton, NeonButton, ConfirmDrawer, helpers
+├── themes/__init__.py  # QSS dos temas Claro, Escuro e Huawei
+├── _app.py             # apply_theme()/get_app() — aplica o QSS selecionado
 ├── _config.py          # Lazy init: logging, secrets backend, audit logger
 ├── constants.py        # Cores, famílias de fonte, filtros CLI
 ├── exceptions.py       # Custom exceptions
@@ -129,6 +130,24 @@ bash setup/install.sh install --dev
 make install-prod
 # ou
 bash setup/install.sh install --prod
+```
+
+### Execução direta (PySide6)
+
+Para rodar a interface sem o instalador (útil em desenvolvimento e no
+Windows), instale o PySide6 e execute o pacote:
+
+```bash
+pip install PySide6
+python -m huawei_manager
+```
+
+Se preferir instalar o projeto em modo editável (inclui Netmiko, pytest e
+demais dependências):
+
+```bash
+pip install -e ".[dev]"
+python -m huawei_manager
 ```
 
 ### Requisitos
@@ -218,9 +237,75 @@ SECRETS_BACKEND=env
 > IMG_AVISO A interface requer servidor gráfico (DISPLAY). Não funciona em headless puro.
 
 ```bash
-make run             # via Makefile
-huawei manager       # via comando instalado
+python -m huawei_manager   # execução direta (PySide6 instalado)
+make run                   # via Makefile
+huawei manager             # via comando instalado
 ```
+
+---
+
+## Temas e migração visual
+
+A interface desktop foi migrada do protótipo web (`huawei-manager-mvp-main/`,
+mantido apenas como referência) para **PySide6**, preservando a mecânica, os
+fluxos e os dados mock existentes. O visual agora usa um único `QMainWindow`
+com titlebar estilizada, sidebar fixa de 268 px, páginas dedicadas por aba e
+um **drawer lateral** para confirmações — as ações gerais não usam mais modal
+central; os diálogos de cadastro/edição existentes seguem como estavam.
+
+### Temas disponíveis
+
+| Tema | Descrição |
+|------|-----------|
+| **Escuro** | Padrão original em tons de azul profundo com acentos neon |
+| **Claro** | Conteúdo `#FFFFFF`, sidebar/cards `#F2F2F2`, bordas `#D0D0D0`, texto `#1A1A1A`/`#5A5A5A` |
+| **Huawei** | Base clara com vermelho corporativo `#C8102E` como acento |
+
+- O seletor de tema é **único** e fica na titlebar (canto superior direito).
+- A escolha é persistida em `QSettings("HuaweiManager", "Preferences")`
+  (chave `theme`) e restaurada no próximo boot.
+- No tema claro, o hover da sidebar é `#E4E4E4` e o item ativo é `#E0E0E0`
+  com barra esquerda `#C8102E`.
+- O mapeamento das páginas segue as abas existentes do app (Dashboard,
+  Topologia, Configuração, Roteamento, ARP, Info, Editor, Backup, Serviços e
+  Manutenção), sem criar telas paralelas que alterariam o fluxo original.
+
+### Fidelidade visual vs MVP
+
+O visual do PySide6 foi alinhado ao protótipo web mantido em
+`huawei-manager-mvp-main/` (fonte da verdade: `style.css`, incluindo o bloco
+“Proporções gerais” da linha 5324 que sobrescreve a escala compacta original).
+A auditoria item a item está em `docs/AUDITORIA-VISUAL-MVP.md`. Destaques:
+
+- **Escala do MVP**: sidebar 268 px, topbar 68 px (padding 0 20, gap 18),
+  item de nav 40 px / ícone 19 px / texto 13.5 px, `.btn` 38 px / 0 16 /
+  13.5 px, h1 34 px, corpo 14 px, stat-card 34 px, conteúdo 32/28/32/40,
+  drawer 440 px, statusbar 30 px.
+- **Tipografia**: stacks idênticas ao MVP (IBM Plex Sans / Space Grotesk /
+  JetBrains Mono com fallback Segoe UI/Consolas), h1 34 px, eyebrow 11 px,
+  badge/chip 10 px, tabela td 13/14 px / th 10.5 px.
+- **Temas**: dark, light e huawei com tokens idênticos ao MVP; light usa
+  `#FFFFFF` como input e `#E0E0E0` no item ativo da sidebar (sem glow).
+- **Ícones**: sprite SVG extraído do MVP (`widgets/icons.py`), substituindo
+  os emoji; ícones 19 px na sidebar, 16 px nos botões, 24 px no wordmark.
+- **Painel de navegação**: `NeonButton` custom-paint com gradiente ativo
+  `cyan-soft → transparente`, barra de acento 3 px, badge “live” no Dashboard,
+  foco com anel ciano.
+
+Exceções intencionais (mecânica do app preservada, documentadas no audit):
+navegação plana em vez de accordion, seletor único de tema no topbar, janela
+nativa com controles no topbar (sem frameless), modais só nas Configurações,
+e sem animações de transition CSS (Qt não suporta; estados finais fiéis).
+
+### Correção aplicada
+
+O commit anterior (`4d0fb00`) lia o tema salvo no início do `__init__`, mas
+sobrescrevia `self._theme = "dark"` logo depois. Isso descartava a preferência
+do usuário, deixava o QSS aplicado dessincronizado do botão e fazia o primeiro
+clique no seletor parecer não surtir efeito. A redefinição foi removida; o
+tema agora é lido, aplicado e persistido corretamente. Também foi corrigido o
+vazamento do `ConfirmDrawer`, que era recriado a cada troca de tema sem
+descartar a instância anterior.
 
 ---
 

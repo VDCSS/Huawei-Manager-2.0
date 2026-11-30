@@ -18,4 +18,6 @@ class HomeState:
     device_offline: QLabel | None = None
     device_unknown: QLabel | None = None
     audit_text: QTextEdit | None = None
-    shortcut_btns: dict[str, str] = field(default_factory=dict[str, str])
+    shortcut_btns: dict[str, tuple[str, str]] = field(
+        default_factory=dict[str, tuple[str, str]]
+    )

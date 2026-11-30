@@ -9,8 +9,10 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -21,6 +23,7 @@ import huawei_manager.constants as C
 from huawei_manager.tabs import _ui
 from huawei_manager.tabs.backup.handlers import BackupHandlers
 from huawei_manager.tabs.backup.state import BackupState
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 from huawei_manager.widgets.neon_entry import neon_entry, output_text
 
@@ -59,19 +62,22 @@ class BackupTab:
         _ui.page_title(p, "Backup de Configuração", C.NEON_PURP,
                        "display current-configuration → arquivo")
 
-        ctrl = QWidget(p)
-        ctrl.setStyleSheet(f"background: {C.BG_CARD};")
-        ctrl.setMaximumHeight(40)
+        ctrl = QFrame(p)
+        ctrl.setObjectName("backupDestBar")
+        ctrl.setStyleSheet(
+            f"#backupDestBar {{ background: {C.BG_SURFACE_2};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 10px; }}")
+        ctrl.setMinimumHeight(52)
         ctrl_layout = QHBoxLayout(ctrl)
-        ctrl_layout.setContentsMargins(0, 0, 0, 0)
+        ctrl_layout.setContentsMargins(20, 8, 20, 8)
         page_layout = _ui.page_layout(p)
         page_layout.addWidget(ctrl)
         page_layout.addSpacing(12)
 
-        dest_lbl = QLabel("Destino:", ctrl)
-        dest_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        dest_lbl = QLabel("Destino", ctrl)
+        dest_lbl.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 11, True))
         ctrl_layout.addWidget(dest_lbl)
-        ctrl_layout.addSpacing(8)
+        ctrl_layout.addSpacing(10)
 
         state.backup_entry = neon_entry(ctrl, width=24)
         state.backup_entry.setSizePolicy(QSizePolicy.Policy.Expanding,
@@ -81,37 +87,49 @@ class BackupTab:
         state.backup_entry.textChanged.connect(
             lambda t: setattr(state, 'backup_path', t))
         ctrl_layout.addWidget(state.backup_entry)
+        ctrl_layout.addSpacing(6)
 
-        btn_dir = action_button(ctrl, "pasta Escolha",
-                                self._choose_backup_dir, C.NEON_PURP)
+        btn_dir = action_button(ctrl, "Escolha",
+                                self._choose_backup_dir, C.NEON_PURP,
+                                variant="outline")
+        btn_dir.setIcon(icon("i-download", C.NEON_PURP, 16))
+        btn_dir.setIconSize(QSize(16, 16))
         ctrl_layout.addWidget(btn_dir)
-        ctrl_layout.addSpacing(8)
 
         fmt_frame = QWidget(p)
-        fmt_frame.setStyleSheet(f"background: {C.BG_CARD};")
-        fmt_frame.setMaximumHeight(40)
+        fmt_frame.setStyleSheet("background: transparent;")
         fmt_layout = QHBoxLayout(fmt_frame)
-        fmt_layout.setContentsMargins(0, 0, 0, 0)
+        fmt_layout.setContentsMargins(4, 0, 4, 0)
         page_layout.addWidget(fmt_frame)
-        page_layout.addSpacing(8)
+        page_layout.addSpacing(10)
 
-        fmt_lbl = QLabel("Formato:", fmt_frame)
-        fmt_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        fmt_lbl = QLabel("TIPO", fmt_frame)
+        fmt_lbl.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 11, True))
         fmt_layout.addWidget(fmt_lbl)
-        fmt_layout.addSpacing(8)
+        fmt_layout.addSpacing(10)
 
-        state.fmt_lbl = QLabel(f"Formato: {C.BACKUP_FMT_TEXT}", fmt_frame)
-        state.fmt_lbl.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_CARD, 11))
+        state.fmt_lbl = _ui.chip(
+            fmt_frame, f"Formato: {C.BACKUP_FMT_TEXT}", C.NEON_PURP)
         fmt_layout.addWidget(state.fmt_lbl)
         fmt_layout.addStretch()
 
         state.out = output_text(p)
         page_layout.addWidget(state.out, stretch=1)
         page_layout.addSpacing(10)
-        btn = action_button(p, "disco  Fazer Backup",
+
+        bottom = QWidget(p)
+        bottom.setStyleSheet("background: transparent;")
+        bottom_layout = QHBoxLayout(bottom)
+        bottom_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.addWidget(bottom)
+
+        btn = action_button(bottom, "Fazer Backup",
                             lambda: self.run_backup(C.BACKUP_FMT_TEXT),
-                            C.NEON_PURP)
-        page_layout.addWidget(btn)
+                            C.NEON_PURP, variant="primary")
+        btn.setIcon(icon("i-archive", C.BG_BASE, 16))
+        btn.setIconSize(QSize(16, 16))
+        bottom_layout.addWidget(btn)
+        bottom_layout.addStretch()
 
         return p
 
@@ -142,7 +160,7 @@ class BackupTab:
     def _choose_backup_dir(self) -> None:
         """Abre QFileDialog e atualiza o caminho de destino do backup."""
         d = QFileDialog.getExistingDirectory(
-            None, "Escolha o diretorio", self.state.backup_path)
+            None, "Escolha o diretório", self.state.backup_path)
         if d:
             self.state.backup_path = d
             if self.state.backup_entry is not None:

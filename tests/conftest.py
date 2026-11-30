@@ -44,8 +44,9 @@ if not HAS_PYSIDE6:
         "test_device_dialog.py", "test_gui_helper.py",
         "test_rbac_matrix.py",
         "test_ssh_mixin.py", "test_tabs_registry.py", "test_topology.py",
-        "test_topology_context_menu.py", "test_vnfs_mixin.py",
+        "test_topology_context_menu.py", "test_topology_colors.py", "test_vnfs_mixin.py",
         "test_watcher.py", "test_widgets.py",
+        "test_connection_bar.py", "test_profile_login.py", "test_zoom_control.py",
         "tabs/arp/test_handlers.py",
         "tabs/backup/test_handlers.py",
         "tabs/cmd/test_cmd_page.py", "tabs/cmd/test_editor_enter.py",
@@ -63,6 +64,31 @@ if not HAS_PYSIDE6:
     ]
 else:
     collect_ignore = []
+
+
+@pytest.fixture(autouse=True)
+def _isolated_qsettings(tmp_path):
+    """Mantém QSettings fora do registro/config real do usuário nos testes.
+
+    Sem isso, um teste que constrói ``HuaweiRouterApp`` lê o tema persistido
+    da máquina e chama ``constants.set_theme()``, contaminando testes
+    seguintes que assumem a paleta dark (ex.: NEON_RED == "#ff4d4d"). O
+    diretório é novo a cada teste para que escritas de um teste (ex.:
+    ``_toggle_theme``) não vazem para o próximo.
+    """
+    if not HAS_PYSIDE6:
+        yield
+        return
+    from PySide6.QtCore import QSettings
+
+    # A aplicação usa QSettings com formato INI explícito (ver
+    # huawei_manager.app._preferences), então basta redirecionar o diretório.
+    QSettings.setPath(
+        QSettings.Format.IniFormat,
+        QSettings.Scope.UserScope,
+        str(tmp_path / "qsettings"),
+    )
+    yield
 
 
 @pytest.fixture

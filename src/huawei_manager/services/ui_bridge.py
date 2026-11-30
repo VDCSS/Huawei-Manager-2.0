@@ -73,9 +73,37 @@ class UiBridge(QObject):
             return
         data = cast(AskPayload, payload)  # dict checado acima; campos validados a seguir
         event = data.get("event")
+
+        # Integração com o drawer lateral deslizante da janela principal (sem modais centrais)
+        parent = self.parent()
+        drawer_fn = getattr(parent, "show_drawer", None)
+        if callable(drawer_fn):
+            def _on_confirm() -> None:
+                data["answer"] = True
+                if isinstance(event, threading.Event):
+                    event.set()
+
+            def _on_cancel() -> None:
+                data["answer"] = False
+                if isinstance(event, threading.Event):
+                    event.set()
+
+            try:
+                drawer_fn(
+                    title=str(data.get("title", "Confirmação")),
+                    message=str(data.get("message", "")),
+                    on_confirm=_on_confirm,
+                    on_cancel=_on_cancel,
+                    confirm_text="Confirmar",
+                    cancel_text="Cancelar",
+                    is_danger=False,
+                )
+                return
+            except Exception:
+                _log.exception("UiBridge: falha ao acionar drawer lateral, usando fallback")
+
         try:
-            # Explícito Yes|No com default **No**: um Enter acidental nunca
-            # aprova uma mudança de configuração (fail-closed também no diálogo).
+            # Fallback seguro para QMessageBox (ex.: testes headless sem janela principal)
             reply = QMessageBox.question(
                 None,
                 str(data.get("title", "")),

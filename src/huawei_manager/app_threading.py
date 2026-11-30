@@ -104,7 +104,7 @@ class ThreadingMixin:
             from PySide6.QtWidgets import QMessageBox
 
             _app_log.exception("_run: is_alive() falhou")
-            QMessageBox.warning(None, "Aviso", "Conexão indisponivel. Reconecte.")
+            QMessageBox.warning(None, "Aviso", "Conexão indisponível. Reconecte.")
             return
         self._spawn_io(func)
 
@@ -126,4 +126,4 @@ class ThreadingMixin:
     def _loading(self: AppCoreProtocol, widget: QTextEdit | None, msg: str) -> None:
         if widget is None:
             return
-        self._dispatch(lambda w=widget, m=msg: (w.clear(), w.setPlainText(f"\u23f3  {m}\n")))
+        self._dispatch(lambda w=widget, m=msg: (w.clear(), w.setPlainText(f"[...]  {m}\n")))

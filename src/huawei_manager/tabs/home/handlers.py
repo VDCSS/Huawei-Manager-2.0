@@ -45,12 +45,14 @@ class HomeHandlers:
             host = getattr(self._ctx.session, "_host", "?")
             status_lbl.setText("Online")
             status_lbl.setStyleSheet(
-                f"color: {C.NEON_CYAN}; font: bold 14px {C.FONT_UI_FAMILY}; background: {C.BG_INPUT};")
+                f"color: {C.NEON_GREEN}; background: {C.BG_CARD};"
+                f" font: 600 {C.FONT_TITLE}px '{C.FONT_MONO_FAMILY}';")
             host_lbl.setText(f"Host: {host}")
         else:
             status_lbl.setText("Desconectado")
             status_lbl.setStyleSheet(
-                f"color: {C.NEON_RED}; font: bold 14px {C.FONT_UI_FAMILY}; background: {C.BG_INPUT};")
+                f"color: {C.NEON_RED}; background: {C.BG_CARD};"
+                f" font: 600 {C.FONT_TITLE}px '{C.FONT_MONO_FAMILY}';")
             host_lbl.setText("Host: ---")
 
         devices = self._ctx.devices()

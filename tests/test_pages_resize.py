@@ -96,7 +96,7 @@ class TestCmdPageResize:
 
         buttons = [
             b for b in page.findChildren(ActionButton)
-            if b.text().strip() in ("executar Executar", "configurar Enviar Config")
+            if b.text().strip() in ("Executar", "Enviar Config")
         ]
         assert len(buttons) == 2
         for btn in buttons:
@@ -200,7 +200,7 @@ class TestManutencaoPageGrid:
 
         buttons = [
             b for b in page.findChildren(ActionButton)
-            if b.text().strip() in ("configurar  Install", "reset  Reset")
+            if b.text().strip() in ("Install", "Reset")
         ]
         assert len(buttons) == 2
         for btn in buttons:
@@ -224,7 +224,8 @@ class TestTopologyBarResize:
         from huawei_manager.tabs.topology import TopologyTab
 
         tab = TopologyTab()
-        # role=tecnico p/ label "Sair (Tecnico)" + botão Cadastrar
+        # role=tecnico habilita "Cadastrar Dispositivo"; o antigo botão
+        # "Acesso / Sair (Tecnico)" foi movido para o perfil do topbar.
         page = tab.build(replace(_fake_ctx(), role=lambda: "tecnico"))
         builder._page_container.addWidget(page)
         return tab, page
@@ -235,12 +236,12 @@ class TestTopologyBarResize:
         builder._page_container.resize(800, 600)
         _show_page(builder)
 
-        labels = ("Tecnico", "Cadastrar Dispositivo", "Atualizar", "Voltar")
+        labels = ("Cadastrar Dispositivo", "Atualizar", "Voltar")
         buttons = [
             b for b in page.findChildren(ActionButton)
             if any(lbl in b.text() for lbl in labels)
         ]
-        assert len(buttons) == 4
+        assert len(buttons) == 3
         for btn in buttons:
             assert btn.isVisible()
             assert btn.geometry().right() <= page.width() + 1
@@ -299,12 +300,12 @@ class TestDashboardStretch:
         layout = page.layout()
         assert layout is not None
 
-        row1 = self._find_card(page, "CONEXAO").parentWidget()
-        card4 = self._find_card(page, "ATALHOS RAPIDOS")
+        row1 = self._find_card(page, "CONEXÃO").parentWidget()
+        card4 = self._find_card(page, "ATALHOS RÁPIDOS")
         assert layout.stretch(layout.indexOf(row1)) == 3
         assert layout.stretch(layout.indexOf(card4)) == 2
 
-    def test_audit_text_min_height_60(self):
+    def test_audit_text_min_height(self):
         from huawei_manager.tabs.home import HomeTab
 
         builder = _make_builder()
@@ -314,5 +315,5 @@ class TestDashboardStretch:
         _show_page(builder)
 
         assert tab.state.audit_text is not None
-        assert tab.state.audit_text.minimumHeight() == 60
+        assert tab.state.audit_text.minimumHeight() == 72
         assert tab.state.audit_text.geometry().height() > 0

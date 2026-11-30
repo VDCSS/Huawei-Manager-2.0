@@ -307,7 +307,7 @@ class ServicesHandlers:
 
     def run_service(self, svc: ServiceDef,
                     final_svc: ServiceDef | None = None) -> None:
-        """Executa um servico no modo mock ou cli, com substituicao de parametros e sanitizacao."""
+        """Executa um serviço no modo mock ou CLI, com substituição de parâmetros e sanitização."""
         _DENY_COMPILED = [re.compile(p, re.IGNORECASE)
                           for p in _DEFAULT_DENY_PATTERNS]
         _DENY_COMPILED = _DENY_COMPILED + [
@@ -336,7 +336,7 @@ class ServicesHandlers:
         if svc.config_mode and not self._ctx.require_access("admin"):
             _ui.write(
                 self._state.output,
-                "x  Permissão negada: configuração de dispositivo exige papel admin.",
+                "Erro: Permissão negada: configuração de dispositivo exige papel admin.",
                 self._ctx.dispatch,
             )
             return
@@ -345,12 +345,12 @@ class ServicesHandlers:
         if mode == "napalm" and svc.config_mode:
             _ui.write(
                 self._state.output,
-                "x  Modo NAPALM não suporta blocos VRP. Use CLI/SSH padrão.",
+                "Erro: Modo NAPALM não suporta blocos VRP. Use CLI/SSH padrão.",
                 self._ctx.dispatch,
             )
             return
 
-        label = f"Servico: {svc.name}  |  Modo: {mode}"
+        label = f"Serviço: {svc.name}  |  Modo: {mode}"
         if device:
             label += f"  |  Alvo: {device.name} ({device.host})"
         device_lbl = self._state.device_lbl
@@ -380,7 +380,7 @@ class ServicesHandlers:
                 except SdnValidationError as err:
                     _ui.write(
                         self._state.output,
-                        f"x  Parâmetro inválido: {err}",
+                        f"Erro: Parâmetro inválido: {err}",
                         self._ctx.dispatch,
                     )
                     return
@@ -406,7 +406,7 @@ class ServicesHandlers:
                 if len(placeholders) != len(entries):
                     _ui.write(
                         self._state.output,
-                        "x  Servico inconsistente: "
+                        "Erro: Serviço inconsistente: "
                         f"{len(placeholders)} placeholder(s) para {len(entries)} "
                         "campo(s). Nada foi executado.",
                         self._ctx.dispatch)
@@ -416,8 +416,8 @@ class ServicesHandlers:
                     if _REJECT_PARAM.search(val):
                         _ui.write(
                             self._state.output,
-                            f"x  Parametro '{placeholder}' contem caracteres "
-                            "invalidos (& ; | ` $ ( ) { }).",
+                            f"Erro: Parâmetro '{placeholder}' contém caracteres "
+                            "inválidos (& ; | ` $ ( ) { }).",
                             self._ctx.dispatch)
                         return
                     cmd = cmd.replace(placeholder, val, 1)
@@ -432,7 +432,7 @@ class ServicesHandlers:
         if rejected:
             for cmd, reason in rejected:
                 _ui.write(self._state.output,
-                          f"x  Comando bloqueado ({reason}): {cmd}",
+                          f"Erro: Comando bloqueado ({reason}): {cmd}",
                           self._ctx.dispatch)
             logger = self._ctx.audit
             if logger is not None:
@@ -449,11 +449,11 @@ class ServicesHandlers:
 
         if mode == "cli":
             if self._ctx.ensure_device_ready(
-                    f"executar o servico '{svc.name}'") is None:
+                    f"executar o serviço '{svc.name}'") is None:
                 return
 
         def _do():
-            """Executa o servico selecionado (mock ou SSH real)."""
+            """Executa o serviço selecionado (mock ou SSH real)."""
             _ui.loading(self._state.output,
                         f"Executando: {svc.name} ({mode})…",
                         self._ctx.dispatch)
@@ -471,7 +471,7 @@ class ServicesHandlers:
 
             if not self._ctx.sb.is_alive():
                 _ui.write(self._state.output,
-                          "x  Sem sessao SSH ativa. Conecte-se primeiro.",
+                          "ERRO: Sem sessão SSH ativa. Conecte-se primeiro.",
                           self._ctx.dispatch)
                 return
 
@@ -529,7 +529,7 @@ class ServicesHandlers:
                     except SnapshotError as exc:
                         self._ctx.sb.invalidate_connection()
                         _ui.write(self._state.output,
-                                  f"x  {exc} — nada foi aplicado.",
+                                  f"Erro: {exc} — nada foi aplicado.",
                                   self._ctx.dispatch)
                         audit_config_op(
                             audit, op="config_apply", user=user, host=host,
@@ -544,7 +544,7 @@ class ServicesHandlers:
                         self._ctx.sb.invalidate_connection()
                         self._state.last_config_command = service_cmd
                         _ui.write(self._state.output,
-                                  f"x  Falha SSH: {exc}",
+                                  f"Erro: Falha SSH: {exc}",
                                   self._ctx.dispatch)
                         audit_config_op(
                             audit, op="config_apply", user=user, host=host,
@@ -613,13 +613,13 @@ class ServicesHandlers:
         if not command:
             _ui.write(
                 self._state.output,
-                f"x  '{svc.name}' não possui comando de consulta.",
+                f"Erro: '{svc.name}' não possui comando de consulta.",
                 self._ctx.dispatch,
             )
             return
         if not self._ctx.sb.is_alive():
             _ui.write(self._state.output,
-                      "x  Sem sessao SSH ativa. Conecte-se primeiro.",
+                      "Erro: Sem sessão SSH ativa. Conecte-se primeiro.",
                       self._ctx.dispatch)
             return
 
@@ -630,7 +630,7 @@ class ServicesHandlers:
                 output = self._ctx.sb.send_command(command)
             except SdnError as exc:
                 _ui.write(self._state.output,
-                          f"x  Falha na consulta: {exc}",
+                          f"Erro: Falha na consulta: {exc}",
                           self._ctx.dispatch)
                 return
             _ui.write(
@@ -647,7 +647,7 @@ class ServicesHandlers:
         if form is None:
             _ui.write(
                 self._state.output,
-                "x  Formulário indisponível — selecione o serviço novamente.",
+                "Erro: Formulário indisponível — selecione o serviço novamente.",
                 self._ctx.dispatch,
             )
             return None
@@ -656,7 +656,7 @@ class ServicesHandlers:
         except SdnValidationError as err:
             _ui.write(
                 self._state.output,
-                f"x  Formulário inválido: {err}",
+                f"Erro: Formulário inválido: {err}",
                 self._ctx.dispatch,
             )
             return None
@@ -674,7 +674,7 @@ class ServicesHandlers:
         if denied:
             _ui.write(
                 self._state.output,
-                "x  Comando bloqueado pela política de segurança:\n"
+                "Erro: Comando bloqueado pela política de segurança:\n"
                 + "\n".join(denied)
                 + "\nNada foi aplicado ao dispositivo.",
                 self._ctx.dispatch,
@@ -716,12 +716,12 @@ class ServicesHandlers:
 
         if not self._ctx.sb.is_alive():
             _ui.write(self._state.output,
-                      "x  Sem sessao SSH ativa. Conecte-se primeiro.",
+                      "Erro: Sem sessão SSH ativa. Conecte-se primeiro.",
                       self._ctx.dispatch)
             return
 
         if self._ctx.ensure_device_ready(
-                f"aplicar o servico '{svc.name}'") is None:
+                f"aplicar o serviço '{svc.name}'") is None:
             return
 
         save_enabled = self._save_enabled()
@@ -772,7 +772,7 @@ class ServicesHandlers:
             except SdnError as exc:
                 _ui.write(
                     self._state.output,
-                    f"x  Falha ao ler o running-config: {exc} — "
+                    f"Erro: Falha ao ler o running-config: {exc} — "
                     "nada foi aplicado.",
                     self._ctx.dispatch,
                 )
@@ -788,7 +788,7 @@ class ServicesHandlers:
             if missing:
                 _ui.write(
                     self._state.output,
-                    "x  Interface(s) inexistente(s) no device: "
+                    "Erro: Interface(s) inexistente(s) no device: "
                     + ", ".join(missing)
                     + "\nVerifique o nome exato em 'display interface brief'."
                     + "\nNada foi aplicado ao dispositivo.",
@@ -836,7 +836,7 @@ class ServicesHandlers:
         except SnapshotError as exc:
             self._ctx.sb.invalidate_connection()
             _ui.write(self._state.output,
-                      f"x  {exc} — nada foi aplicado.",
+                      f"Erro: {exc} — nada foi aplicado.",
                       self._ctx.dispatch)
             audit_config_op(
                 audit, op="config_apply", user=user, host=host,
@@ -850,7 +850,7 @@ class ServicesHandlers:
             self._ctx.sb.invalidate_connection()
             self._state.last_config_command = service_cmd
             _ui.write(self._state.output,
-                      f"x  Falha SSH: {exc}",
+                      f"Erro: Falha SSH: {exc}",
                       self._ctx.dispatch)
             audit_config_op(
                 audit, op="config_apply", user=user, host=host,
@@ -915,14 +915,14 @@ class ServicesHandlers:
         if svc is None or svc.form_kind != "acl":
             _ui.write(
                 self._state.output,
-                "x  Bloquear Internet disponível apenas no serviço de ACL.",
+                "Erro: Bloquear Internet disponível apenas no serviço de ACL.",
                 self._ctx.dispatch,
             )
             return
         if not self._ctx.require_access("admin"):
             _ui.write(
                 self._state.output,
-                "x  Permissão negada: configuração de dispositivo exige "
+                "Erro: Permissão negada: configuração de dispositivo exige "
                 "papel admin.",
                 self._ctx.dispatch,
             )
@@ -931,7 +931,7 @@ class ServicesHandlers:
         if mode == "napalm":
             _ui.write(
                 self._state.output,
-                "x  Modo NAPALM não suporta aplicação de blocos VRP neste "
+                "Erro: Modo NAPALM não suporta aplicação de blocos VRP neste "
                 "serviço. Alterne para o modo CLI/SSH padrão.",
                 self._ctx.dispatch,
             )
@@ -940,7 +940,7 @@ class ServicesHandlers:
         device = self._ctx.device()
         if device is None:
             _ui.write(self._state.output,
-                      "x  Nenhum device selecionado.",
+                      "Erro: Nenhum device selecionado.",
                       self._ctx.dispatch)
             return
         key = device_key(str(device.name), str(device.host))
@@ -948,7 +948,7 @@ class ServicesHandlers:
             profile = load_profile(None, key)
             preset = load_preset(key, "internet")
         except SdnValidationError as exc:
-            _ui.write(self._state.output, f"x  {exc} — nada foi aplicado.",
+            _ui.write(self._state.output, f"Erro: {exc} — nada foi aplicado.",
                       self._ctx.dispatch)
             return
 
@@ -983,7 +983,7 @@ class ServicesHandlers:
 
         if not self._ctx.sb.is_alive():
             _ui.write(self._state.output,
-                      "x  Sem sessao SSH ativa. Conecte-se primeiro.",
+                      "Erro: Sem sessão SSH ativa. Conecte-se primeiro.",
                       self._ctx.dispatch)
             return
         if self._ctx.ensure_device_ready("aplicar o bloqueio") is None:
@@ -1003,14 +1003,14 @@ class ServicesHandlers:
         if svc is None or svc.form_kind != "acl":
             _ui.write(
                 self._state.output,
-                "x  Bloquear site disponível apenas no serviço de ACL.",
+                "Erro: Bloquear site disponível apenas no serviço de ACL.",
                 self._ctx.dispatch,
             )
             return
         if not self._ctx.require_access("admin"):
             _ui.write(
                 self._state.output,
-                "x  Permissão negada: configuração de dispositivo exige "
+                "Erro: Permissão negada: configuração de dispositivo exige "
                 "papel admin.",
                 self._ctx.dispatch,
             )
@@ -1019,7 +1019,7 @@ class ServicesHandlers:
         if mode == "napalm":
             _ui.write(
                 self._state.output,
-                "x  Modo NAPALM não suporta aplicação de blocos VRP neste "
+                "Erro: Modo NAPALM não suporta aplicação de blocos VRP neste "
                 "serviço. Alterne para o modo CLI/SSH padrão.",
                 self._ctx.dispatch,
             )
@@ -1028,14 +1028,14 @@ class ServicesHandlers:
         device = self._ctx.device()
         if device is None:
             _ui.write(self._state.output,
-                      "x  Nenhum device selecionado.",
+                      "Erro: Nenhum device selecionado.",
                       self._ctx.dispatch)
             return
         key = device_key(str(device.name), str(device.host))
         try:
             preset = load_preset(key, "site")
         except SdnValidationError as exc:
-            _ui.write(self._state.output, f"x  {exc} — nada foi aplicado.",
+            _ui.write(self._state.output, f"Erro: {exc} — nada foi aplicado.",
                       self._ctx.dispatch)
             return
         chain = _chain_of(preset)
@@ -1065,7 +1065,7 @@ class ServicesHandlers:
 
         if not self._ctx.sb.is_alive():
             _ui.write(self._state.output,
-                      "x  Sem sessao SSH ativa. Conecte-se primeiro.",
+                      "Erro: Sem sessão SSH ativa. Conecte-se primeiro.",
                       self._ctx.dispatch)
             return
         if self._ctx.ensure_device_ready("aplicar o bloqueio") is None:
@@ -1092,7 +1092,7 @@ class ServicesHandlers:
         """
         if chain is None:
             _ui.write(self._state.output,
-                      "x  Cadeia inválida — nada foi salvo.",
+                      "Erro: Cadeia inválida — nada foi salvo.",
                       self._ctx.dispatch)
             return
         session = self._ctx.session
@@ -1106,7 +1106,7 @@ class ServicesHandlers:
                 preexisting=preexisting,
             ))
         except SdnValidationError as exc:
-            _ui.write(self._state.output, f"x  {exc} — nada foi salvo.",
+            _ui.write(self._state.output, f"Erro: {exc} — nada foi salvo.",
                       self._ctx.dispatch)
             audit_config_op(
                 audit, op="config_apply",
@@ -1217,7 +1217,7 @@ class ServicesHandlers:
         if config_action in ("update", "delete") and plan is None:
             _ui.write(
                 self._state.output,
-                "x  Cadeia anterior não encontrada — nada foi aplicado.",
+                "Erro: Cadeia anterior não encontrada — nada foi aplicado.",
                 self._ctx.dispatch,
             )
             return
@@ -1245,7 +1245,7 @@ class ServicesHandlers:
 
                 rollback_fn = _normal_rollback
         except SdnValidationError as exc:
-            _ui.write(self._state.output, f"x  {exc}",
+            _ui.write(self._state.output, f"Erro: {exc}",
                       self._ctx.dispatch)
             return
 
@@ -1303,7 +1303,7 @@ class ServicesHandlers:
         if config_action in ("update", "delete") and plan is None:
             _ui.write(
                 self._state.output,
-                "x  Cadeia anterior não encontrada — nada foi aplicado.",
+                "Erro: Cadeia anterior não encontrada — nada foi aplicado.",
                 self._ctx.dispatch,
             )
             return
@@ -1346,7 +1346,7 @@ class ServicesHandlers:
 
                 rollback_fn = _normal_site_rollback
         except SdnValidationError as exc:
-            _ui.write(self._state.output, f"x  {exc}",
+            _ui.write(self._state.output, f"Erro: {exc}",
                       self._ctx.dispatch)
             return
 
@@ -1436,7 +1436,7 @@ class ServicesHandlers:
             except SdnError as exc:
                 _ui.write(
                     self._state.output,
-                    f"x  Falha ao ler o running-config: {exc} — "
+                    f"Erro: Falha ao ler o running-config: {exc} — "
                     "nada foi aplicado.",
                     self._ctx.dispatch,
                 )
@@ -1453,7 +1453,7 @@ class ServicesHandlers:
             if missing:
                 _ui.write(
                     self._state.output,
-                    "x  Interface(s) inexistente(s) no device: "
+                    "Erro: Interface(s) inexistente(s) no device: "
                     + ", ".join(missing)
                     + "\nVerifique o nome exato em 'display interface brief'."
                     + "\nNada foi aplicado ao dispositivo.",
@@ -1485,7 +1485,7 @@ class ServicesHandlers:
         except SnapshotError as exc:
             self._ctx.sb.invalidate_connection()
             _ui.write(self._state.output,
-                      f"x  {exc} — nada foi aplicado.",
+                      f"Erro: {exc} — nada foi aplicado.",
                       self._ctx.dispatch)
             audit_config_op(
                 audit, op="config_apply", user=user, host=host,
@@ -1499,7 +1499,7 @@ class ServicesHandlers:
         except SdnError as exc:
             self._ctx.sb.invalidate_connection()
             self._state.last_config_command = service_cmd
-            _ui.write(self._state.output, f"x  Falha SSH: {exc}",
+            _ui.write(self._state.output, f"Erro: Falha SSH: {exc}",
                       self._ctx.dispatch)
             audit_config_op(
                 audit, op="config_apply", user=user, host=host,
@@ -1618,7 +1618,7 @@ class ServicesHandlers:
         if last_cmd is None:
             _ui.write(
                 self._state.output,
-                "x  Nenhuma configuração anterior aplicada nesta aba "
+                "Erro: Nenhuma configuração anterior aplicada nesta aba "
                 "para reverter.",
                 self._ctx.dispatch,
             )
@@ -1631,7 +1631,7 @@ class ServicesHandlers:
                 res = last_cmd.rollback()
             except SdnError as exc:
                 _ui.write(self._state.output,
-                          f"x  Falha durante o rollback: {exc}",
+                          f"Erro: Falha durante o rollback: {exc}",
                           self._ctx.dispatch)
                 return
             _ui.write(
@@ -1708,7 +1708,7 @@ class ServicesHandlers:
             # NAPALM: recusa auditada, nunca fallback silencioso para o Netmiko
             # (o usuário optou pela flag — falhar fechado).
             _ui.write(self._state.output,
-                      "x  NAPALM: sem sessao Netmiko ativa — nada foi aplicado.",
+                      "ERRO: NAPALM: sem sessão Netmiko ativa — nada foi aplicado.",
                       self._ctx.dispatch)
             _audit_napalm_blocked(audit, user=user, host=host,
                                   session_id=session_id, service=svc.name,
@@ -1730,7 +1730,7 @@ class ServicesHandlers:
             # nunca exceção silenciosa nem fallback para Netmiko.
             err = sanitize_command(str(exc))
             _ui.write(self._state.output,
-                      f"x  NAPALM: preview (dry-run) falhou — nada foi "
+                      f"Erro: NAPALM: preview (dry-run) falhou — nada foi "
                       f"aplicado.\n{err}",
                       self._ctx.dispatch)
             _audit_napalm_blocked(audit, user=user, host=host,
@@ -1740,7 +1740,7 @@ class ServicesHandlers:
 
         # 2) diff vazio: nada mudaria — encerra sem apply e sem diálogo.
         if not diff.strip():
-            _ui.write(self._state.output, "Sem mudancas a aplicar.",
+            _ui.write(self._state.output, "Sem mudanças a aplicar.",
                       self._ctx.dispatch)
             return True
 
@@ -1758,11 +1758,11 @@ class ServicesHandlers:
                                        message=diff)
         if not approved:
             _ui.write(self._state.output,
-                      "Cancelado pelo usuario — nada foi aplicado.",
+                      "Cancelado pelo usuário — nada foi aplicado.",
                       self._ctx.dispatch)
             _audit_napalm_blocked(audit, user=user, host=host,
                                   session_id=session_id, service=svc.name,
-                                  reason="cancelado pelo usuario")
+                                  reason="cancelado pelo usuário")
             return True
 
         # 4) apply com snapshot pré-mudança (capturado pelo próprio backend).
@@ -1771,8 +1771,8 @@ class ServicesHandlers:
         except SdnError as exc:
             # o backend já auditou (status blocked/error) — só reporta aqui.
             _ui.write(self._state.output,
-                      f"x  NAPALM: aplicação recusada pelo dispositivo — "
-                      f"alteracoes descartadas.\n{sanitize_command(str(exc))}",
+                      f"Erro: NAPALM: aplicação recusada pelo dispositivo — "
+                      f"alterações descartadas.\n{sanitize_command(str(exc))}",
                       self._ctx.dispatch)
             return True
         except Exception as exc:
@@ -1781,7 +1781,7 @@ class ServicesHandlers:
             # cru — vira recusa auditada, nunca fallback Netmiko.
             err = sanitize_command(str(exc))
             _ui.write(self._state.output,
-                      f"x  NAPALM: falha ao aplicar — nada foi "
+                      f"Erro: NAPALM: falha ao aplicar — nada foi "
                       f"confirmado.\n{err}",
                       self._ctx.dispatch)
             _audit_napalm_blocked(audit, user=user, host=host,
@@ -1792,7 +1792,7 @@ class ServicesHandlers:
         _ui.write(self._state.output,
                   f">  NAPALM: {len(final_svc.cli_commands)} comando(s) "
                   f"aplicado(s) em {result.duration_ms:.0f} ms  |  "
-                  f"snapshot pre-mudanca: "
+                  f"snapshot pré-mudança: "
                   f"{len(result.snapshot.splitlines())} linha(s)\n"
                   f"{'─' * 40}\n{result.output}",
                   self._ctx.dispatch)

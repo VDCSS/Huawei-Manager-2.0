@@ -1,7 +1,7 @@
 """Testes de caracterização — pacote Google Fonts (E1).
 
 Verifica que as constantes de fontes usam IBM Plex Sans (UI), Space Grotesk (títulos),
-JetBrains Mono (código) com fallbacks Inter/Consolas.
+JetBrains Mono (código) com fallbacks Segoe UI/Consolas (stacks do MVP).
 """
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ class TestFontFamilies:
     def test_mono_family_is_jetbrains_mono(self):
         assert _FONT_MONO_FAMILY == "JetBrains Mono"
 
-    def test_fallback_ui_is_inter(self):
-        assert _FALLBACK_UI == "Inter"
+    def test_fallback_ui_is_segoe_ui(self):
+        assert _FALLBACK_UI == "Segoe UI"
 
     def test_fallback_mono_is_consolas(self):
         assert _FALLBACK_MONO == "Consolas"
@@ -38,11 +38,11 @@ class TestFontTuplesUseNewFamilies:
     def test_font_ui_medium_uses_ibm_plex_sans(self):
         # FONT_UI_MEDIUM = (family, size, fallback)
         assert FONT_UI_MEDIUM[0] == "IBM Plex Sans"
-        assert FONT_UI_MEDIUM[2] == "Inter"
+        assert FONT_UI_MEDIUM[2] == "Segoe UI"
 
     def test_font_ui_title_uses_space_grotesk(self):
         assert FONT_UI_TITLE[0] == "Space Grotesk"
-        assert FONT_UI_TITLE[2] == "Inter"
+        assert FONT_UI_TITLE[2] == "Segoe UI"
 
     def test_font_large_uses_jetbrains_mono(self):
         assert FONT_LARGE[0] == "JetBrains Mono"

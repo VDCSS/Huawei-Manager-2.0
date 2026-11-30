@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QWidget
 
 import huawei_manager.constants as C
 from huawei_manager.tabs import _ui
 from huawei_manager.tabs.info.handlers import InfoHandlers
 from huawei_manager.tabs.info.state import InfoState
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 from huawei_manager.widgets.neon_entry import output_text
 
@@ -49,16 +51,18 @@ class InfoTab:
         state = self.state
 
         p = _ui.page_frame("info")
-        _ui.page_title(p, "Informacoes do Sistema", C.NEON_MAG,
+        _ui.page_title(p, "Informações do Sistema", C.NEON_MAG,
                        "CLI: display version / cpu-usage / memory-usage")
 
         state.out = output_text(p)
         _ui.page_layout(p).addWidget(state.out, stretch=1)
         _ui.page_layout(p).addSpacing(10)
 
-        btn = action_button(p, "↻  get system info",
+        btn = action_button(p, "get system info",
                             lambda: self.fetch_info(), C.NEON_MAG)
-        _ui.page_layout(p).addWidget(btn)
+        btn.setIcon(icon("i-refresh", C.NEON_MAG, 16))
+        btn.setIconSize(QSize(16, 16))
+        _ui.page_layout(p).addWidget(btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
         return p
 

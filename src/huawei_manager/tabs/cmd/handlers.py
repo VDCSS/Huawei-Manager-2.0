@@ -51,18 +51,18 @@ class CmdHandlers:
             return True
         vr = validator.validate(cmd, self._ctx.role())
         if not vr.allowed:
-            _ui.write(self._state.out, f"x  Comando bloqueado: {vr.reason}",
+            _ui.write(self._state.out, f"Erro: Comando bloqueado: {vr.reason}",
                       self._ctx.dispatch)
             return False
         if vr.bypass_2fa:
             from PySide6.QtWidgets import QMessageBox
             reply = QMessageBox.question(
                 None, "Confirmar comando destrutivo",
-                f"O comando abaixo e destrutivo e foi liberado por privilegio elevado:\n\n"
+                f"O comando abaixo e destrutivo e foi liberado por privilégio elevado:\n\n"
                 f"{cmd}\n\nExecutar mesmo assim?",
             )
             if reply != QMessageBox.StandardButton.Yes:
-                _ui.write(self._state.out, "x  Comando cancelado pelo usuario.",
+                _ui.write(self._state.out, "Erro: Comando cancelado pelo usuário.",
                           self._ctx.dispatch)
                 return False
         return True
@@ -93,13 +93,13 @@ class CmdHandlers:
         out = self._state.out
         dispatch = self._ctx.dispatch
         if not cmd:
-            _ui.write(out, "x  Editor vazio — digite um comando", dispatch)
+            _ui.write(out, "ERRO: Editor vazio — digite um comando", dispatch)
             return
         validator = self._ctx.cmd_validator
         if validator is not None:
             vr = validator.validate(cmd, self._ctx.role())
             if not vr.allowed:
-                _ui.write(out, f"x  Comando bloqueado: {vr.reason}", dispatch)
+                _ui.write(out, f"Erro: Comando bloqueado: {vr.reason}", dispatch)
                 return
         if self._state.sysview_var:
             _ui.loading(out,
@@ -109,7 +109,7 @@ class CmdHandlers:
                 _ok, result = self._ctx.sb.send_config(cmd.strip().splitlines())
             except SdnError as exc:
                 self._ctx.sb.invalidate_connection()
-                _ui.write(out, f"x  Falha SSH: {exc}", dispatch)
+                _ui.write(out, f"Erro: Falha SSH: {exc}", dispatch)
                 return
         else:
             _ui.loading(out, f"Executando: {cmd}…", dispatch)
@@ -117,7 +117,7 @@ class CmdHandlers:
                 result = self._ctx.sb.send_command(cmd or "")
             except SdnError as exc:
                 self._ctx.sb.invalidate_connection()
-                _ui.write(out, f"x  Falha SSH: {exc}", dispatch)
+                _ui.write(out, f"Erro: Falha SSH: {exc}", dispatch)
                 return
         _ui.write(out, result, dispatch)
         self._ctx.event_bus.put(Event(EventType.COMMAND_EXECUTED,
@@ -135,14 +135,14 @@ class CmdHandlers:
         out = self._state.out
         dispatch = self._ctx.dispatch
         if not cmd:
-            _ui.write(out, "x  Editor vazio — digite os comandos de configuração",
+            _ui.write(out, "ERRO: Editor vazio — digite os comandos de configuração",
                       dispatch)
             return
         validator = self._ctx.cmd_validator
         if validator is not None:
             vr = validator.validate(cmd, self._ctx.role())
             if not vr.allowed:
-                _ui.write(out, f"x  Config bloqueada: {vr.reason}", dispatch)
+                _ui.write(out, f"Erro: Config bloqueada: {vr.reason}", dispatch)
                 return
         dry_run = self._ctx.dry_run
         session = self._ctx.session
@@ -168,7 +168,7 @@ class CmdHandlers:
                     _config.log.exception("Dry-run falhou — abortando aplicação de config")
                 _ui.write(
                     out,
-                    "x  Dry-run falhou — configuração NÃO aplicada. Verifique o log.",
+                    "ERRO: Dry-run falhou — configuração NÃO aplicada. Verifique o log.",
                     dispatch,
                 )
                 return
@@ -186,7 +186,7 @@ class CmdHandlers:
             result = command.execute()
         except SnapshotError as exc:
             self._ctx.sb.invalidate_connection()
-            _ui.write(out, f"x  {exc} — configuração NÃO aplicada.", dispatch)
+            _ui.write(out, f"Erro: {exc} — configuração NÃO aplicada.", dispatch)
             audit_config_op(
                 _config.audit,
                 op="config_apply",
@@ -202,7 +202,7 @@ class CmdHandlers:
             # para permitir rollback depois de reconectar.
             self._ctx.sb.invalidate_connection()
             self._ctx.set_last_config_command(command)
-            _ui.write(out, f"x  Falha SSH: {exc}", dispatch)
+            _ui.write(out, f"Erro: Falha SSH: {exc}", dispatch)
             audit_config_op(
                 _config.audit,
                 op="config_apply",
@@ -262,7 +262,7 @@ class CmdHandlers:
             result = command.rollback()
         except SdnError as exc:
             self._ctx.sb.invalidate_connection()
-            _ui.write(out, f"x  Falha SSH no rollback: {exc}", dispatch)
+            _ui.write(out, f"Erro: Falha SSH no rollback: {exc}", dispatch)
             audit_config_op(
                 _config.audit,
                 op="config_rollback",

@@ -35,8 +35,8 @@ from huawei_manager.topology_items import (
     ITEM_DATA_KEY,
     _build_tooltip_text,
     _color_for,
-    _status_color,
     _to_qfont,
+    node_color,
 )
 from huawei_manager.topology_nodes import _DeviceNodeRect
 
@@ -95,6 +95,7 @@ class TopologyCanvas(QWidget):
         self._delete_cb = on_delete
         self._devices: list[Device] = []
         self._selected: Device | None = None
+        self._connected_id: str | None = None
         self._access_level: str = "user"
         self._device_map: dict[str, Device] = {}
 
@@ -147,6 +148,13 @@ class TopologyCanvas(QWidget):
             log.warning("set_device_status: device %s não encontrado no canvas", device_id)
             return
         node.status = status
+        self._draw()
+
+    def set_connected_device(self, device_id: str | None) -> None:
+        """Marca o device conectado (azul neon) e redesenha o canvas."""
+        if self._connected_id == device_id:
+            return
+        self._connected_id = device_id
         self._draw()
 
     # ── Drawing ─────────────────────────────────────────────────────
@@ -224,7 +232,7 @@ class TopologyCanvas(QWidget):
         admin = role_meets(self._access_level, "tecnico")
 
         type_color_str = _color_for(device)
-        st_color_str = _status_color(device, type_color_str)
+        st_color_str = node_color(device, self._connected_id)
         st_color_q = QColor(st_color_str)
 
         border_w = 3 if is_selected else 2
@@ -252,6 +260,17 @@ class TopologyCanvas(QWidget):
             sel.setData(ITEM_DATA_KEY, device.id)
             self._scene.addItem(sel)
 
+        # ── Halo do device conectado (azul neon) ────────────────────
+        if device.id == self._connected_id:
+            halo = QGraphicsRectItem(
+                x - nw / 2 - 6, y - nh / 2 - 6, nw + 12, nh + 12,
+            )
+            halo.setPen(QPen(QColor(C.NEON_CYAN), 4))
+            halo.setBrush(Qt.BrushStyle.NoBrush)
+            halo.setOpacity(0.18)
+            halo.setData(ITEM_DATA_KEY, device.id)
+            self._scene.addItem(halo)
+
         # ── Rect principal com sombra ───────────────────────────────
         rect = _DeviceNodeRect(
             x - nw / 2, y - nh / 2, nw, nh,
@@ -263,9 +282,9 @@ class TopologyCanvas(QWidget):
         rect.set_pen_pair(normal_pen, hover_pen)
 
         shadow = QGraphicsDropShadowEffect()
-        shadow.setBlurRadius(10)
-        shadow.setOffset(2, 3)
-        shadow.setColor(QColor(0, 0, 0, 60))
+        shadow.setBlurRadius(20)
+        shadow.setOffset(0, 5)
+        shadow.setColor(QColor(0, 0, 0, 80))
         rect.setGraphicsEffect(shadow)
         self._scene.addItem(rect)
 
@@ -341,20 +360,22 @@ class TopologyCanvas(QWidget):
         menu = QMenu(self)
         menu.setStyleSheet(f"""
             QMenu {{
-                background: {C.BG_INPUT}; color: {C.FG_MAIN};
-                border: 1px solid {C.BORDER_NRM};
+                background: {C.BG_CARD}; color: {C.FG_MAIN};
+                border: 1px solid {C.BORDER_STRONG};
+                border-radius: 8px;
                 font: 11px {C.FONT_UI_FAMILY};
-                padding: 4px;
+                padding: 5px;
             }}
             QMenu::item {{
-                padding: 6px 20px;
+                padding: 7px 20px;
+                border-radius: 4px;
             }}
             QMenu::item:selected {{
-                background: {C.NEON_PURP}; color: {C.BG_BASE};
+                background: {C.rgba(C.NEON_CYAN, 0.12)}; color: {C.NEON_CYAN};
             }}
         """)
-        edit_action = menu.addAction("\u270f\ufe0f  Editar Dispositivo")
-        delete_action = menu.addAction("\U0001f5d1  Excluir Dispositivo")
+        edit_action = menu.addAction("Editar Dispositivo")
+        delete_action = menu.addAction("Excluir Dispositivo")
 
         # Converte coordenadas do evento para global (caller único é
         # _TopoView.contextMenuEvent, sempre QContextMenuEvent).

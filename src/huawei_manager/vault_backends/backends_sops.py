@@ -50,7 +50,7 @@ class SopsBackend(SecretsBackend):
             import yaml
             self._cache = yaml.safe_load(result.stdout) or {}
         except ImportError:
-            raise RuntimeError("PyYAML necessario para SopsBackend: pip install pyyaml")
+            raise RuntimeError("PyYAML necessário para SopsBackend: pip install pyyaml")
 
     def get(self, key: str, default: str = "") -> str:
         return self._cache.get(key, default)
@@ -63,7 +63,7 @@ class SopsBackend(SecretsBackend):
         try:
             import yaml
         except ImportError:
-            raise RuntimeError("PyYAML necessario para SopsBackend: pip install pyyaml")
+            raise RuntimeError("PyYAML necessário para SopsBackend: pip install pyyaml")
         plain = yaml.dump(self._cache, default_flow_style=False)
         result = subprocess.run(
             ["sops", "--encrypt", "/dev/stdin"],

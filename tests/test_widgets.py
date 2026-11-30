@@ -132,10 +132,10 @@ class TestNeonButton:
         assert btn.text() == "Dashboard"
 
     def test_with_icon(self, qtbot):
-        btn = NeonButton(text="Home", icon="inicio")
+        btn = NeonButton(text="Home", icon="i-home")
         qtbot.addWidget(btn)
-        assert "inicio" in btn.text()
-        assert "Home" in btn.text()
+        assert btn.text() == "Home"
+        assert btn._icon_id == "i-home"
 
     def test_connects_command(self, qtbot):
         mock = MagicMock()

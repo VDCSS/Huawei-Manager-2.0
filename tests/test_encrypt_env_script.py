@@ -10,7 +10,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from huawei_manager.vault import CryptoEnvBackend
+
+# Executa scripts/encrypt-env.sh; sem bash no Windows o teste falha por
+# ambiente (WinError 193), não por regressão da aplicação.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="scripts/encrypt-env.sh requer bash",
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENCRYPT_SCRIPT = REPO_ROOT / "scripts" / "encrypt-env.sh"

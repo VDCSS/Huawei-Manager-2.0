@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -27,6 +27,7 @@ from huawei_manager.services import get_all_show_commands
 from huawei_manager.tabs import _ui
 from huawei_manager.tabs.cmd.handlers import CmdHandlers
 from huawei_manager.tabs.cmd.state import CmdState
+from huawei_manager.widgets.icons import icon
 from huawei_manager.widgets.neon_button import action_button
 from huawei_manager.widgets.neon_entry import output_text, styled_text
 
@@ -100,16 +101,21 @@ class CmdTab:
         _ui.page_title(p, "Editor de Comandos", C.NEON_MAG, "")
 
         card = QFrame(p)
-        card.setStyleSheet(f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; border-radius: 4px;")
+        card.setObjectName("cmdCard")
+        card.setStyleSheet(
+            f"QFrame#cmdCard {{ background: {C.BG_CARD};"
+            f" border: 1px solid {C.BORDER_SOFT}; border-radius: 10px; }}")
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(12, 8, 12, 8)
+        card_layout.setContentsMargins(20, 18, 20, 16)
         page_layout = _ui.page_layout(p)
         page_layout.addWidget(card, stretch=1)
         page_layout.addSpacing(8)
 
         split_w = QWidget(card)
+        split_w.setStyleSheet("background: transparent;")
         split_layout = QHBoxLayout(split_w)
         split_layout.setContentsMargins(0, 0, 0, 0)
+        split_layout.setSpacing(18)
         card_layout.addWidget(split_w, stretch=1)
 
         # Left: template list
@@ -118,29 +124,35 @@ class CmdTab:
         left.setMaximumWidth(320)
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left.setStyleSheet(f"background: {C.BG_INPUT};")
+        left_layout.setSpacing(8)
+        left.setStyleSheet("background: transparent;")
         split_layout.addWidget(left)
-        split_layout.addSpacing(10)
 
-        tpl_header = QLabel("COMANDOS DISPONIVEIS", left)
-        tpl_header.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 10, True))
+        tpl_header = QLabel("COMANDOS DISPONÍVEIS", left)
+        tpl_header.setStyleSheet(_ui.css_label(C.FG_FAINT, "", 11, True))
         left_layout.addWidget(tpl_header)
 
         state.tpl_listbox = QListWidget(left)
         state.tpl_listbox.setStyleSheet(f"""
             QListWidget {{
-                background: {C.BG_INPUT}; color: {C.NEON_CYAN};
-                border: none; font: 12px {C.FONT_UI_FAMILY};
+                background: {C.BG_CARD}; color: {C.FG_MAIN};
+                border: none; font: 13px {C.FONT_UI_FAMILY};
                 outline: none;
             }}
             QListWidget:focus {{
                 border: 1px solid {C.NEON_CYAN};
+                border-radius: 8px;
+            }}
+            QListWidget::item {{
+                padding: 8px 11px;
+                border-radius: 5px;
             }}
             QListWidget::item:selected {{
-                background: {C.NEON_PURP}; color: white;
+                background: {C.rgba(C.NEON_CYAN, 0.09)};
+                color: {C.NEON_CYAN};
             }}
             QListWidget::item:hover {{
-                background: #2a2a4a;
+                background: {C.BG_HOVER};
             }}
         """)
         state.tpl_listbox.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -169,48 +181,52 @@ class CmdTab:
         right = QWidget(split_w)
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
-        right.setStyleSheet(f"background: {C.BG_INPUT};")
+        right_layout.setSpacing(8)
+        right.setStyleSheet("background: transparent;")
         split_layout.addWidget(right, stretch=1)
 
         state.editor = styled_text(right)
         state.editor.setMinimumHeight(150)
         state.editor.setPlainText("display ip interface brief")
         right_layout.addWidget(state.editor)
-        right_layout.addSpacing(6)
 
         cmd_filter = _CmdReturnFilter(self)
         cmd_filter.setParent(right)
         state.editor.installEventFilter(cmd_filter)
 
         abar = QWidget(right)
+        abar.setStyleSheet("background: transparent;")
         abar_layout = QHBoxLayout(abar)
         abar_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.addWidget(abar)
-        right_layout.addSpacing(6)
 
-        btn_exec = action_button(abar, "executar Executar",
+        btn_exec = action_button(abar, "Executar",
                                  lambda: self.run_cmd_safe(self.get_editor_cmd()), C.NEON_CYAN)
+        btn_exec.setIcon(icon("i-play", C.NEON_CYAN, 16))
+        btn_exec.setIconSize(QSize(16, 16))
         abar_layout.addWidget(btn_exec)
         abar_layout.addSpacing(6)
-        btn_cfg = action_button(abar, "configurar Enviar Config",
+        btn_cfg = action_button(abar, "Enviar Config",
                                 lambda: self.run_config_safe(self.get_editor_cmd()), C.NEON_AMBER)
+        btn_cfg.setIcon(icon("i-settings", C.NEON_AMBER, 16))
+        btn_cfg.setIconSize(QSize(16, 16))
         abar_layout.addWidget(btn_cfg)
 
         state.sysview_var = False
         sysview_cb = QCheckBox("system-view", abar)
         sysview_cb.setStyleSheet(f"""
-            QCheckBox {{ color: {C.FG_DIM}; background: {C.BG_INPUT}; font: 11px {C.FONT_UI_FAMILY}; }}
-            QCheckBox::indicator {{ width: 14px; height: 14px; }}
+            QCheckBox {{ color: {C.FG_DIM}; background: transparent;
+                         font: 12.5px {C.FONT_UI_FAMILY}; spacing: 6px; }}
+            QCheckBox::indicator {{ width: 16px; height: 16px; }}
         """)
         sysview_cb.stateChanged.connect(lambda s: setattr(state, 'sysview_var', bool(s)))
         abar_layout.addSpacing(12)
         abar_layout.addWidget(sysview_cb)
         abar_layout.addStretch()
 
-        warn_lbl = QLabel("aviso  Todas as operacoes sao registradas em huawei_audit_structured.jsonl", right)
-        warn_lbl.setStyleSheet(_ui.css_label(C.NEON_AMBER, C.BG_INPUT, 10))
+        warn_lbl = QLabel("Todas as operações são registradas em huawei_audit_structured.jsonl", right)
+        warn_lbl.setStyleSheet(_ui.css_label(C.NEON_AMBER, "", 11.5))
         right_layout.addWidget(warn_lbl)
-        right_layout.addSpacing(4)
 
         state.out = output_text(right)
         right_layout.addWidget(state.out, stretch=1)

@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from huawei_manager.device_models import Device
     from huawei_manager.topology import TopologyCanvas
 
-_RADIUS = 6.0
+_RADIUS = 10.0
 
 
 class _DeviceNodeRect(QGraphicsRectItem):

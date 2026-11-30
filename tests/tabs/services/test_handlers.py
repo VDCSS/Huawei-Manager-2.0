@@ -129,7 +129,7 @@ class TestRunService:
         svc = _make_svc(config_mode=True)
         h.run_service(svc)
         written = _output_texts(st.output)
-        assert "caracteres invalidos" in written
+        assert "caracteres inválidos" in written
 
     def test_param_substitutes_value(self):
         entry = MagicMock()
@@ -157,7 +157,7 @@ class TestRunService:
         ctx.sb.is_alive.return_value = False
         svc = _make_svc()
         h.run_service(svc)
-        assert "Sem sessao SSH" in _output_texts(st.output)
+        assert "Sem sessão SSH" in _output_texts(st.output)
 
     def test_unknown_mode_writes_message(self):
         h, st, ctx = _make(
@@ -177,7 +177,7 @@ class TestRunService:
             text=MagicMock(return_value=f"value{dangerous_char}injection"))
         svc = _make_svc(config_mode=True)
         h.run_service(svc)
-        assert "caracteres invalidos" in _output_texts(st.output)
+        assert "caracteres inválidos" in _output_texts(st.output)
 
 
 class TestDestructiveConfirmation:

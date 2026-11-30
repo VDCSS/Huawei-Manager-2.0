@@ -101,4 +101,4 @@ class SshMixin:
         self.session.override_ssh_key = device.ssh_key or None
         self._set_status(f"Conectando ao device {device.name}\u2026", C.NEON_AMBER)
         self._set_conn_btn(disabled=True)
-        self._do_connect(f"Device \u2714  {device.name}  {{sid}}", "Erro ao conectar ao device")
+        self._do_connect(f"Device [OK]  {device.name}  {{sid}}", "Erro ao conectar ao device")
