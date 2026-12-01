@@ -64,6 +64,7 @@ FONT_TITLE   = 34
 
 # ─── GEOMETRIA — espelho do style.css (Proporções gerais) ───────────
 SIDEBAR_WIDTH       = 268   # --sidebar-width
+SIDEBAR_COLLAPSED_WIDTH = 72  # --sidebar-collapsed
 TOPBAR_HEIGHT       = 68    # --topbar-height
 STATUSBAR_HEIGHT    = 30    # --statusbar-height
 NAV_ITEM_HEIGHT     = 40    # .nav__item min-height

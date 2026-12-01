@@ -13,7 +13,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import (
+    QEasingCurve,
+    QEvent,
+    QObject,
+    QParallelAnimationGroup,
+    QPropertyAnimation,
+    QSettings,
+    QSize,
+    Qt,
+    QTimer,
+)
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -242,6 +252,10 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         initial_zoom = max(50, min(150, initial_zoom))
         C.set_ui_zoom(initial_zoom / 100)
         apply_theme(self._theme, zoom=initial_zoom / 100)
+        self._sidebar_collapsed: bool = str(
+            settings.value("sidebar_collapsed", "false")).lower() in {
+                "1", "true", "yes", "on",
+            }
 
         # Globais de _config lidos em tempo de uso (não fixados no import):
         # um `from _config import _secrets` capturaria None se app.py fosse
@@ -395,6 +409,9 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self.conn_btn.hide()
         self.zoom_control: ZoomControl | None = None
         self.theme_btn: ActionButton | None = None
+        self._sidebar_toggle_btn: QToolButton | None = None
+        self._sidebar_head_trailing_stretch: int = 1
+        self._sidebar_anim: QParallelAnimationGroup | None = None
         self._page_container: QStackedWidget | None = None
         self._auth_overlay: QWidget | None = None
         self._drawer: ConfirmDrawer | None = None
@@ -429,7 +446,10 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
 
         self.sidebar = QWidget()
         self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(268)
+        self.sidebar.setFixedWidth(
+            C.SIDEBAR_COLLAPSED_WIDTH if self._sidebar_collapsed
+            else C.SIDEBAR_WIDTH
+        )
         sidebar_layout = QVBoxLayout(self.sidebar)
         sidebar_layout.setContentsMargins(0, 0, 0, 0)
         sidebar_layout.setSpacing(0)
@@ -677,8 +697,12 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         head_layout = QHBoxLayout(head)
         head_layout.setContentsMargins(16, 0, 12, 0)
         head_layout.setSpacing(10)
+        # Stretch inicial (0 = expandida, 1 = recolhida) centraliza o botão
+        # de expandir quando a sidebar vira trilho de 72 px.
+        head_layout.addStretch(0)
 
         logo = QLabel(head)
+        logo.setObjectName("sidebarLogo")
         logo.setFixedSize(36, 36)
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         logo.setStyleSheet(
@@ -689,6 +713,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         head_layout.addWidget(logo)
 
         copy = QWidget(head)
+        copy.setObjectName("sidebarBrandCopy")
         copy.setStyleSheet("background: transparent;")
         copy_layout = QVBoxLayout(copy)
         copy_layout.setContentsMargins(0, 0, 0, 0)
@@ -704,7 +729,22 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             f" font: 10.5px '{C.FONT_MONO_FAMILY}';")
         copy_layout.addWidget(version)
         head_layout.addWidget(copy)
-        head_layout.addStretch()
+        head_layout.addStretch(1)
+        self._sidebar_head_trailing_stretch = head_layout.count() - 1
+
+        toggle = QToolButton(head)
+        toggle.setObjectName("sidebarToggle")
+        toggle.setFixedSize(28, 28)
+        toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        toggle.setStyleSheet(
+            f"QToolButton#sidebarToggle {{ background: transparent;"
+            f" border: none; border-radius: 6px; }}"
+            f"QToolButton#sidebarToggle:hover {{"
+            f" background: {C.rgba(C.NEON_CYAN, 0.12)}; }}"
+        )
+        toggle.clicked.connect(self._toggle_sidebar)
+        self._sidebar_toggle_btn = toggle
+        head_layout.addWidget(toggle)
         sb_layout.addWidget(head)
 
         self._nav_buttons: dict[str, NeonButton] = {}
@@ -751,6 +791,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
                 btn = neon_button(cat_w, td.label,
                                   lambda _chk, k=td.key: self._show_page(k),
                                   color=td.color, icon=td.icon)
+                btn.setToolTip(td.label)
                 if td.key == "home":
                     btn.set_badge("live")
                 self._nav_buttons[td.key] = btn
@@ -787,6 +828,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         device_layout.addWidget(target_dot)
 
         target_copy = QWidget(device_section)
+        target_copy.setObjectName("targetCopy")
         target_copy.setStyleSheet("background: transparent;")
         target_copy_layout = QVBoxLayout(target_copy)
         target_copy_layout.setContentsMargins(0, 0, 0, 0)
@@ -834,6 +876,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         user_layout.addWidget(user_avatar)
 
         user_copy = QWidget(user_card)
+        user_copy.setObjectName("profileCopy")
         user_copy.setStyleSheet("background: transparent;")
         user_copy_layout = QVBoxLayout(user_copy)
         user_copy_layout.setContentsMargins(0, 0, 0, 0)
@@ -864,6 +907,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         user_layout.addWidget(switch_btn)
 
         online_dot = QLabel(user_card)
+        online_dot.setObjectName("profileOnlineDot")
         online_dot.setFixedSize(5, 5)
         online_dot.setStyleSheet(
             f"background: {C.NEON_GREEN}; border-radius: 2px;")
@@ -871,6 +915,81 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
 
         foot_layout.addWidget(user_card)
         sb_layout.addWidget(foot)
+
+        self._apply_sidebar_compact_ui()
+
+    # ── Sidebar: recolher/expandir ───────────────────────────────────
+    def _apply_sidebar_compact_ui(self) -> None:
+        """Aplica o modo trilho sem alterar a largura (usado na animação)."""
+        sb = getattr(self, "sidebar", None)
+        if sb is None:
+            return
+        collapsed = self._sidebar_collapsed
+
+        toggle = self._sidebar_toggle_btn
+        if toggle is not None:
+            icon_id = "i-panel-expand" if collapsed else "i-panel-collapse"
+            tip = (
+                "Expandir sidebar (Ctrl+B)" if collapsed
+                else "Recolher sidebar (Ctrl+B)"
+            )
+            toggle.setIcon(svg_icon(icon_id, C.NEON_CYAN, 16))
+            toggle.setToolTip(tip)
+            toggle.setAccessibleName(tip)
+
+        head = sb.findChild(QWidget, "sidebarHead")
+        head_layout = cast(QHBoxLayout | None, head.layout() if head else None)
+        if head_layout is not None:
+            head_layout.setStretch(0, 1 if collapsed else 0)
+            head_layout.setStretch(self._sidebar_head_trailing_stretch, 1)
+
+        for object_name in ("sidebarLogo", "sidebarBrandCopy"):
+            widget = sb.findChild(QWidget, object_name)
+            if widget is not None:
+                widget.setVisible(not collapsed)
+
+        for label in sb.findChildren(QLabel, "navGroupLabel"):
+            label.setVisible(not collapsed)
+
+        card = sb.findChild(QWidget, "targetCard")
+        if card is not None:
+            card.setVisible(not collapsed)
+
+        for object_name in ("profileCopy", "profileSwitchBtn", "profileOnlineDot"):
+            widget = sb.findChild(QWidget, object_name)
+            if widget is not None:
+                widget.setVisible(not collapsed)
+
+        for btn in self._nav_buttons.values():
+            btn.set_compact(collapsed)
+
+    def _toggle_sidebar(self) -> None:
+        """Recolhe (268↔72 px) a sidebar e persiste a preferência."""
+        self._sidebar_collapsed = not self._sidebar_collapsed
+        settings = _preferences()
+        settings.setValue("sidebar_collapsed", "true" if self._sidebar_collapsed else "false")
+        settings.sync()
+
+        self._apply_sidebar_compact_ui()
+
+        target = (
+            C.SIDEBAR_COLLAPSED_WIDTH if self._sidebar_collapsed
+            else C.SIDEBAR_WIDTH
+        )
+        start = self.sidebar.width()
+        if self._sidebar_anim is not None:
+            self._sidebar_anim.stop()
+            self._sidebar_anim.deleteLater()
+        group = QParallelAnimationGroup(self)
+        for prop in (b"minimumWidth", b"maximumWidth"):
+            anim = QPropertyAnimation(self.sidebar, prop)
+            anim.setDuration(200)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.setStartValue(start)
+            anim.setEndValue(target)
+            group.addAnimation(anim)
+        self._sidebar_anim = group
+        group.start()
 
     # ── Footer ───────────────────────────────────────────────────────
     def _build_footer(self, parent_layout: QBoxLayout) -> None:

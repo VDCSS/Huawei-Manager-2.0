@@ -213,6 +213,7 @@ class NeonButton(QPushButton):
         self._active = False
         self._hover = False
         self._badge_text = ""
+        self._compact = False
         self._icon_cache: QPixmap | None = None
 
         self.setText(text)
@@ -242,6 +243,11 @@ class NeonButton(QPushButton):
     def set_icon(self, icon_id: str) -> None:
         self._icon_id = icon_id
         self._icon_cache = None
+        self.update()
+
+    def set_compact(self, compact: bool) -> None:
+        """Modo trilho da sidebar: só o ícone SVG, sem rótulo nem badge."""
+        self._compact = bool(compact)
         self.update()
 
     def _apply_style(self) -> None:
@@ -286,9 +292,13 @@ class NeonButton(QPushButton):
         super().leaveEvent(event)
 
     def sizeHint(self) -> QSize:
+        if self._compact:
+            return QSize(56, _C.NAV_ITEM_HEIGHT)
         return QSize(200, _C.NAV_ITEM_HEIGHT)
 
     def minimumSizeHint(self) -> QSize:
+        if self._compact:
+            return QSize(48, _C.NAV_ITEM_HEIGHT)
         return QSize(120, _C.NAV_ITEM_HEIGHT)
 
     # ── pintura ──────────────────────────────────────────────────────
@@ -298,7 +308,8 @@ class NeonButton(QPushButton):
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
 
         r = QRectF(self.rect())
-        item = r.adjusted(self._SIDE_INSET, 0, -self._SIDE_INSET, 0)
+        side_inset = 4 if self._compact else self._SIDE_INSET
+        item = r.adjusted(side_inset, 0, -side_inset, 0)
         light = _is_light_theme()
         active = self._active
         hover = self._hover and self.isEnabled()
@@ -353,57 +364,62 @@ class NeonButton(QPushButton):
         x = item.left() + self._PAD_X
         content_right = item.right() - self._PAD_X
 
-        # ícone SVG
+        # ícone SVG (no modo compacto ele fica centralizado no trilho)
         pm = self._icon_pixmap()
         if pm is not None:
             iy = item.top() + (item.height() - self._ICON_SIZE) / 2
+            if self._compact:
+                x = item.left() + max(0.0, (item.width() - self._ICON_SIZE) / 2)
             p.drawPixmap(QPointF(x, iy), pm)
-            x += self._ICON_SIZE + self._GAP
+            if not self._compact:
+                x += self._ICON_SIZE + self._GAP
 
-        # badge (reserva espaço à direita)
-        badge_left = content_right
-        if self._badge_text:
-            badge_font = QFont(_C.FONT_MONO_FAMILY)
-            badge_font.setPixelSize(10)
-            fm_b = QFontMetricsF(badge_font)
-            text_w = fm_b.horizontalAdvance(self._badge_text)
-            badge_w = 7 + 4 + 3 + text_w + 7
-            badge_h = 16
-            badge_left = content_right - badge_w
-            badge_rect = QRectF(
-                badge_left, item.top() + (item.height() - badge_h) / 2,
-                badge_w, badge_h,
-            )
-            p.setPen(QPen(QColor(_C.rgba(_C.NEON_GREEN, 0.30)), 1))
-            p.setBrush(QColor(_C.rgba(_C.NEON_GREEN, 0.10)))
-            p.drawRoundedRect(badge_rect, 8, 8)
-            # dot 4 px
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(_C.NEON_GREEN))
-            p.drawEllipse(
-                QPointF(badge_rect.left() + 9, badge_rect.center().y()), 2, 2
-            )
-            p.setFont(badge_font)
-            p.setPen(QColor(_C.NEON_GREEN))
-            p.drawText(
-                QRectF(
-                    badge_rect.left() + 14, badge_rect.top(),
-                    badge_rect.width() - 18, badge_rect.height(),
-                ),
-                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                self._badge_text,
-            )
+        if not self._compact:
+            # badge (reserva espaço à direita)
+            badge_left = content_right
+            if self._badge_text:
+                badge_font = QFont(_C.FONT_MONO_FAMILY)
+                badge_font.setPixelSize(10)
+                fm_b = QFontMetricsF(badge_font)
+                text_w = fm_b.horizontalAdvance(self._badge_text)
+                badge_w = 7 + 4 + 3 + text_w + 7
+                badge_h = 16
+                badge_left = content_right - badge_w
+                badge_rect = QRectF(
+                    badge_left, item.top() + (item.height() - badge_h) / 2,
+                    badge_w, badge_h,
+                )
+                p.setPen(QPen(QColor(_C.rgba(_C.NEON_GREEN, 0.30)), 1))
+                p.setBrush(QColor(_C.rgba(_C.NEON_GREEN, 0.10)))
+                p.drawRoundedRect(badge_rect, 8, 8)
+                # dot 4 px
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(_C.NEON_GREEN))
+                p.drawEllipse(
+                    QPointF(badge_rect.left() + 9, badge_rect.center().y()), 2, 2
+                )
+                p.setFont(badge_font)
+                p.setPen(QColor(_C.NEON_GREEN))
+                p.drawText(
+                    QRectF(
+                        badge_rect.left() + 14, badge_rect.top(),
+                        badge_rect.width() - 18, badge_rect.height(),
+                    ),
+                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                    self._badge_text,
+                )
 
-        # rótulo
-        if self._label_text:
-            p.setFont(self._font)
-            p.setPen(text_color)
-            text_rect = QRectF(x, item.top(), max(0.0, badge_left - x - 8), item.height())
-            p.drawText(
-                text_rect,
-                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                self._label_text,
-            )
+            # rótulo
+            if self._label_text:
+                p.setFont(self._font)
+                p.setPen(text_color)
+                text_rect = QRectF(
+                    x, item.top(), max(0.0, badge_left - x - 8), item.height())
+                p.drawText(
+                    text_rect,
+                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                    self._label_text,
+                )
 
         # foco (anel ciano discreto)
         if self.hasFocus():

@@ -29,6 +29,11 @@ class ShortcutsMixin:
             self._on_ctrl_shift_tab)
         QShortcut(QKeySequence("Escape"), parent).activated.connect(self._on_escape)
         QShortcut(QKeySequence("Ctrl+K"), parent).activated.connect(self._toggle_command_palette)
+        # Hosts de teste que exercitam apenas os atalhos de página não
+        # implementam _toggle_sidebar; o app real sempre implementa.
+        toggle_sidebar = getattr(self, "_toggle_sidebar", None)
+        if callable(toggle_sidebar):
+            QShortcut(QKeySequence("Ctrl+B"), parent).activated.connect(toggle_sidebar)
         QShortcut(QKeySequence("Ctrl+="), parent).activated.connect(self._zoom_step_plus)
         QShortcut(QKeySequence("Ctrl++"), parent).activated.connect(self._zoom_step_plus)
         QShortcut(QKeySequence("Ctrl+-"), parent).activated.connect(self._zoom_step_minus)

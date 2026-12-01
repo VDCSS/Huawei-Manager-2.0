@@ -41,6 +41,39 @@ Execução em dois modos: **mock** (lab/simulação) ou **cli** (Netmiko real).
   - Hash chain SHA-256 encadeado (próxima entrada aponta para o hash da anterior)
   - Campos: `timestamp`, `op`, `user`, `host`, `status`, `duration_ms`, `session_id`, `category`
 
+### Sidebar recolhível
+- Botão na cabeça da sidebar (asset `i-panel-collapse` / `i-panel-expand`) alterna **268 px ↔ 72 px**
+- Atalho **Ctrl+B**; o estado é persistido em `QSettings` (`sidebar_collapsed`)
+- No modo trilho, as opções do menu mostram apenas os **assets SVG** (ícone por aba), com tooltip para o rótulo
+- Ao trocar de tema, o modo recolhido/expandido é preservado
+
+---
+
+## Fidelidade visual vs MVP
+
+Referência visual: `huawei-manager-mvp-main/index.html` + `style.css`.
+A branch `main` é a linha de entrega; o MVP não foi alterado.
+
+| item | MVP | branch | status | ação |
+|------|-----|--------|--------|------|
+| Sidebar (largura) | 268 px / 72 px | 268 px / 72 px, animação 200 ms (`OutCubic`) | OK | Botão do head, ícone SVG e `Ctrl+B`; preferência persistida |
+| Sidebar (head) | 68 px, logo 36 px | 68 px, logo 36 px, botão 28 px | OK | Mantido; no trilho o logo cede lugar ao botão de expandir |
+| Grupos e itens | grupos 10–11 px, itens 40 px, ícone 19 px | grupos 10.5 px, itens 40 px, ícone 19 px | OK | Rótulos ocultos no trilho; tooltip preserva o nome |
+| Barra do item ativo | 3 px | 3 px, gradiente no escuro e `#e0e0e0` no claro | Parcial | Ver exceção de acento abaixo |
+| Topbar | 68 px, busca 290×38, avatar 32 px | 68 px, busca 290×38, avatar 32 px | OK | Seletor de tema único mantido |
+| Statusbar | 30 px, três blocos | 30 px, três blocos | OK | Alvo/IP atualizados pelos handlers de devices |
+| Assets do menu | sprite SVG por opção | sprite de 60 símbolos em `widgets/icons.py` | OK | Todas as abas do registry usam `icon_pixmap`; sem fontes de ícone |
+| Modais | apenas Configurações | apenas Configurações | OK | Nenhum modal adicionado à Home |
+| Telemetria na Home | ausente | ausente | OK | Nenhum contador/beacon introduzido |
+| Titlebar | estilizada | moldura nativa do Windows | Exceção | Ver exceção de titlebar abaixo |
+
+### Exceções documentadas
+
+- **Acento do item ativo:** os temas claros usam `#e0e0e0` e o escuro usa gradiente ciano; o vermelho `#C8102E` permanece como acento do tema Huawei e nas semânticas de erro, sem invadir a barra de navegação dos demais temas.
+- **Titlebar:** a janela usa a moldura nativa do sistema (minimizar/maximizar/fechar do Windows). Não há botões customizados duplicados no topbar.
+- **Tipografia:** `QFont.setPixelSize` aceita apenas inteiros e QSS não resolve de forma estável valores como `12.5px`. Onde necessário, o Qt arredonda para 11/14 px; o restante da escala segue o MVP.
+- **Sidebar recolhida:** é um trilho de ícones (sem rótulos de grupo, sem cards de alvo/usuário). A acessibilidade é mantida por `toolTip`/`accessibleName` no botão e nas abas.
+
 ### Controlador SDN (headless, sem Qt)
 - `ControllerCore` — estado centralizado de dispositivos em RAM + dump periódico JSON
 - `EventQueue` — fila de prioridade thread-safe com pub/sub (`PriorityQueue`)
