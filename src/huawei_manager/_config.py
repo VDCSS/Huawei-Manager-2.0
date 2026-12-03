@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -12,7 +13,10 @@ from huawei_manager.vault import SecretsBackend, _set_ts_path, get_backend
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 USER_CONFIG_DIR = Path.home() / ".config" / "huawei-manager"
 USER_ENV_PATH = USER_CONFIG_DIR / ".env"
-LOG_DIR: Path = PROJECT_ROOT / "logs"
+# Diretório de dados do usuário (fora do diretório do projeto): logs e arquivo
+# de audit nunca gravam em PROJECT_ROOT/logs nem em sessions/.
+USER_DATA_DIR = Path.home() / ".local" / "share" / "huawei-manager"
+LOG_DIR: Path = USER_DATA_DIR / "logs"
 _set_ts_path(PROJECT_ROOT / ".ssh_rotation_ts")
 
 # ─── Ensure user .env exists ───────────────────────────────────────
@@ -37,17 +41,33 @@ SECRETS_BACKEND=env
 
 
 def _ensure_user_env() -> None:
-    """Cria ~/.config/huawei-manager/.env com template se não existir."""
+    """Cria ~/.config/huawei-manager/.env com template se não existir.
+
+    Gravação atômica (arquivo tmp no mesmo diretório + os.replace) e
+    chmod 600. Falhas de IO não são engolidas: propagam com clareza.
+    """
     if USER_ENV_PATH.exists():
         return
+    import secrets
+
+    USER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    hmac_key = secrets.token_hex(32)
+    encrypt_key = secrets.token_hex(32)
+    template = (
+        _ENV_TEMPLATE.replace("AUDIT_HMAC_KEY=", f"AUDIT_HMAC_KEY={hmac_key}")
+        .replace("VNF_ENCRYPT_KEY=", f"VNF_ENCRYPT_KEY={encrypt_key}")
+    )
+    tmp_path = USER_ENV_PATH.with_name(USER_ENV_PATH.name + ".tmp")
     try:
-        import secrets
-        USER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        hmac_key = secrets.token_hex(32)
-        template = _ENV_TEMPLATE.replace("AUDIT_HMAC_KEY=", f"AUDIT_HMAC_KEY={hmac_key}")
-        USER_ENV_PATH.write_text(template, encoding="utf-8")
+        tmp_path.write_text(template, encoding="utf-8")
+        os.chmod(tmp_path, 0o600)
+        os.replace(tmp_path, USER_ENV_PATH)
     except OSError:
-        pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 # ─── Module-level names (initialized lazily via init()) ──────────────
@@ -68,6 +88,9 @@ def init() -> None:
     Idempotente — pode ser chamada múltiplas vezes com segurança.
     Deve ser chamada antes de qualquer outro módulo que importe
     as constantes deste módulo.
+
+    _INITIALIZED só é definido como True após todas as operações de
+    inicialização terem sucesso (fail-closed).
     """
     global _INITIALIZED
     global _secrets, audit, log
@@ -75,10 +98,14 @@ def init() -> None:
 
     if _INITIALIZED:
         return
-    _INITIALIZED = True
 
     # ── Logging setup ───────────────────────────────────────────────
-    LOG_DIR.mkdir(exist_ok=True)
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise RuntimeError(
+            f"Não foi possível criar o diretório de logs {LOG_DIR}: {exc}"
+        ) from exc
 
     _fh = RotatingFileHandler(
         LOG_DIR / "huawei-manager.log",
@@ -88,13 +115,13 @@ def init() -> None:
     )
     _fh.setLevel(logging.DEBUG)
     _fh.setFormatter(logging.Formatter(
-        "%(asctime)s [%(levelname)-7s] %(name)s \u2014 %(message)s"
+        "%(asctime)s [%(levelname)-7s] %(name) \u2014 %(message)s"
     ))
 
     _sh = logging.StreamHandler()
     _sh.setLevel(logging.INFO)
     _sh.setFormatter(logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(name)s \u2014 %(message)s",
+        "%(asctime)s [%(levelname)s] %(name) \u2014 %(message)s",
         datefmt="%H:%M:%S"
     ))
 
@@ -104,7 +131,7 @@ def init() -> None:
     _root.addHandler(_sh)
 
     log = logging.getLogger("huawei_manager")
-    log.info("Logging iniciado \u2014 %s", LOG_DIR.resolve())
+    log.info("Logging iniciado — %s", LOG_DIR.resolve())
 
     # ── Secrets / Audit ─────────────────────────────────────────────
     _ensure_user_env()
@@ -113,23 +140,24 @@ def init() -> None:
             from dotenv import load_dotenv
             load_dotenv(USER_ENV_PATH, override=False)
         except ImportError:
-            pass
+            log.warning(
+                "python-dotenv não instalado; variáveis de ambiente do .env não carregadas."
+            )
 
-    try:
-        _secrets = get_backend(project_root=str(PROJECT_ROOT))
-    except Exception as _e:
-        log.error("Falha ao inicializar secrets backend: %s \u2014 usando fallback env", _e)
-        from huawei_manager.vault import EnvBackend
-        _secrets = EnvBackend(env_path=USER_ENV_PATH if USER_ENV_PATH.exists() else PROJECT_ROOT / ".env")
+    # Fail-closed: não há fallback silencioso para EnvBackend.
+    _secrets = get_backend(env_path=USER_ENV_PATH)
 
     SSH_TIMEOUT = int(_s("SSH_TIMEOUT", "90"))
 
     AUDIT_HMAC_KEY = _s("AUDIT_HMAC_KEY", "")
 
     audit = AuditLogger(
-        filename=str(PROJECT_ROOT / "logs" / "huawei_audit_structured.jsonl"),
+        filename=str(USER_DATA_DIR / "huawei_audit_structured.jsonl"),
         hmac_key=AUDIT_HMAC_KEY,
     )
+
+    # Somente agora, após tudo ter sucesso, marca como inicializado.
+    _INITIALIZED = True
 
 
 def _s(key: str, default: str = "") -> str:

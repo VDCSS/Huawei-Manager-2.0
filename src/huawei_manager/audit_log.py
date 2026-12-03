@@ -40,7 +40,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-AUDIT_FILE = "huawei_audit_structured.jsonl"
+AUDIT_FILE = str(
+    Path.home() / ".local" / "share" / "huawei-manager" / "huawei_audit_structured.jsonl"
+)
 _lock = threading.Lock()
 _log  = logging.getLogger("huawei.audit")
 
@@ -138,14 +140,30 @@ class _TimedCtx:
 class AuditLogger:
     """Logger de auditoria thread-safe, saída em JSON Lines com HMAC."""
 
-    def __init__(self, filename: str = AUDIT_FILE, hmac_key: str = "") -> None:
-        """Inicializa o logger apontando para o arquivo JSONL e chave HMAC opcional."""
+    def __init__(
+        self,
+        filename: str = AUDIT_FILE,
+        hmac_key: str = "",
+        allow_unsigned: bool = False,
+    ) -> None:
+        """Inicializa o logger apontando para o arquivo JSONL e chave HMAC.
+
+        ``allow_unsigned=False`` (padrão de produção): HMAC é obrigatório.
+        Somente testes explícitos passam ``allow_unsigned=True`` para
+        desativar o HMAC.
+        """
         self._path = Path(filename)
         self._hmac_key = hmac_key
+        self._allow_unsigned = allow_unsigned
         # Cauda da hash chain mantida em memória sob _lock (D16) para
         # impedir fork sob escrita concorrente; seed = último hash do arquivo.
         self._last_hash = self._read_tail_hash()
-        _log.info("AuditLogger → %s  hmac=%s", self._path.resolve(), "on" if hmac_key else "off")
+        _log.info(
+            "AuditLogger → %s  hmac=%s  allow_unsigned=%s",
+            self._path.resolve(),
+            "on" if hmac_key else "off",
+            allow_unsigned,
+        )
 
     def _read_tail_hash(self) -> str:
         """Lê o SHA-256 da última entrada existente (vazio se arquivo vazio)."""
@@ -204,6 +222,10 @@ class AuditLogger:
             d = asdict(entry)
             d["hmac"] = self._hmac(d)
             line = json.dumps(d, ensure_ascii=False)
+            # Garante que o diretório pai existe antes de gravar: o arquivo de
+            # audit fica fora do projeto, no diretório de dados do usuário,
+            # que pode ainda não existir.
+            self._path.parent.mkdir(parents=True, exist_ok=True)
             with self._path.open("a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
             self._last_hash = self._entry_hash(d)

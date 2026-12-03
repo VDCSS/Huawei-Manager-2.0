@@ -78,7 +78,7 @@ typecheck:
 	$(PY) -m pyright
 
 coverage:
-	$(PY) -m pytest --cov=src/huawei_manager --cov-report=term-missing --cov-fail-under=60
+	$(PY) -m pytest --cov=src/huawei_manager --cov-report=term-missing --cov-fail-under=70
 
 ci: lint coverage typecheck
 

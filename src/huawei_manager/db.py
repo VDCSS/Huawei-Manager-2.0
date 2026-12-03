@@ -92,25 +92,11 @@ def get_database_path() -> Path:
 
     try:
         db_dir.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        fallback = Path.cwd() / ".huawei_manager"
-        try:
-            fallback.mkdir(parents=True, exist_ok=True)
-            db_dir = fallback
-        except OSError:
-            db_dir = Path("/tmp/huawei_manager")
-            db_dir.mkdir(parents=True, exist_ok=True)
-    return db_dir / "inventory.db"
-    try:
-        db_dir.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        fallback = Path.cwd() / ".huawei_manager"
-        try:
-            fallback.mkdir(parents=True, exist_ok=True)
-            db_dir = fallback
-        except OSError:
-            db_dir = Path("/tmp/huawei_manager")
-            db_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        log.exception(
+            "get_database_path: falha ao criar diretório %s: %s", db_dir, exc
+        )
+        raise
     return db_dir / "inventory.db"
 
 

@@ -220,9 +220,10 @@ def test_click_outside_closes_popup(qtbot, tmp_path):
     event = QMouseEvent(
         QEvent.Type.MouseButtonPress,
         QPointF(9999, 9999),
-        QtMouseLeft(),
-        QtMouseLeft(),
-        Qt.NoModifier,
+        QPointF(9999, 9999),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
     )
     QApplication.sendEvent(QApplication.instance(), event)
     QApplication.processEvents()

@@ -1,7 +1,7 @@
 # HUAWEI MANAGER 2.0
 
 > Interface gráfica corporativa para administração de equipamentos Huawei via SSH/CLI.
-> Suporta multi-VNF, topologia SDN interativa, catálogo de 144 serviços, controle RBAC,
+> Suporta multi-VNF, topologia SDN interativa, catálogo de 164 serviços, controle RBAC,
 > auditoria em cadeia de hashes e múltiplos backends de segredos.
 
 ---
@@ -14,7 +14,7 @@
 - Editor de comandos com 21 templates pré-definidos por tipo de dispositivo
 - Streaming de output em tempo real com cancelamento do processo ativo
 
-### Catálogo de Serviços (144 comandos)
+### Catálogo de Serviços (164 comandos)
 | Tipo | Qty | Exemplos |
 |------|-----|----------|
 | **ROUTER** | 78 | BGP, OSPF, IS-IS, MPLS, VRF, QoS, ACL, NAT |
@@ -49,10 +49,12 @@ Execução em dois modos: **mock** (lab/simulação) ou **cli** (Netmiko real).
 
 ---
 
-## Fidelidade visual vs MVP
+## Fidelidade visual
 
-Referência visual: `huawei-manager-mvp-main/index.html` + `style.css`.
-A branch `main` é a linha de entrega; o MVP não foi alterado.
+A interface desktop foi reimplementada em PySide6 (branch `main` é a
+linha de entrega). O protótipo web original foi removido do
+repositório; as proporções e cores da sidebar/topbar estão documentadas
+na seção “Tabelas de comparação” abaixo.
 
 | item | MVP | branch | status | ação |
 |------|-----|--------|--------|------|
@@ -102,9 +104,9 @@ src/huawei_manager/
 ├── constants.py        # Cores, famílias de fonte, filtros CLI
 ├── exceptions.py       # Custom exceptions
 │
-├── tabs/               # Registry único + módulos TabModule (10 abas)
+├── tabs/               # Registry único + módulos TabModule (11 abas)
 │   ├── __init__.py     # _TabMeta/TabDef — sidebar, grupos, RBAC
-│   ├── _contract.py    # TabDef, TabModule (Protocol), TabContext (34 campos)
+│   ├── _contract.py    # TabDef, TabModule (Protocol), TabContext (35 campos)
 │   ├── _ui.py          # helpers de UI puros (page_frame/css_label/...)
 │   └── <aba>/          # page.py + state.py por aba (cmd, services, ...)
 ├── handlers/           # EventHandlers — SSH, auth, devices (transversais)
@@ -113,11 +115,11 @@ src/huawei_manager/
 ├── vault.py            # SecretsBackend + 5 backends + rotate_ssh_key()
 ├── audit_log.py        # AuditLogger (JSON Lines + HMAC + hash chain)
 ├── topology.py         # TopologyCanvas (QGraphicsView) + VNFNodeRect
-├── vnf_models.py       # VNF dataclass
-├── vnf_crypto.py       # Funções de criptografia de VNF
-├── vnf_inventory.py    # load/save vnf_inventory.json
+├── device_models.py    # Device dataclass
+├── device_crypto.py    # Funções de criptografia de device
+├── device_inventory.py # load/save vnf_inventory.json (legado, migração para SQLite)
 │
-├── services/           # Catálogo de serviços (144 comandos)
+├── services/           # Catálogo de serviços (164 comandos)
 ├── sdn_controller/     # ControllerCore, Southbound, Normalizer, Authz, drivers
 ├── agents/             # Watcher, Runner, scans
 │
@@ -279,8 +281,7 @@ huawei manager             # via comando instalado
 
 ## Temas e migração visual
 
-A interface desktop foi migrada do protótipo web (`huawei-manager-mvp-main/`,
-mantido apenas como referência) para **PySide6**, preservando a mecânica, os
+A interface desktop foi reimplementada em **PySide6**, preservando a mecânica, os
 fluxos e os dados mock existentes. O visual agora usa um único `QMainWindow`
 com titlebar estilizada, sidebar fixa de 268 px, páginas dedicadas por aba e
 um **drawer lateral** para confirmações — as ações gerais não usam mais modal
@@ -300,15 +301,12 @@ central; os diálogos de cadastro/edição existentes seguem como estavam.
 - No tema claro, o hover da sidebar é `#E4E4E4` e o item ativo é `#E0E0E0`
   com barra esquerda `#C8102E`.
 - O mapeamento das páginas segue as abas existentes do app (Dashboard,
-  Topologia, Configuração, Roteamento, ARP, Info, Editor, Backup, Serviços e
-  Manutenção), sem criar telas paralelas que alterariam o fluxo original.
+  Topologia, Configuração, Config Básica, Roteamento, ARP, Info, Editor,
+  Backup, Serviços e Manutenção), sem criar telas paralelas que alterariam o fluxo original.
 
-### Fidelidade visual vs MVP
+### Fidelidade visual
 
-O visual do PySide6 foi alinhado ao protótipo web mantido em
-`huawei-manager-mvp-main/` (fonte da verdade: `style.css`, incluindo o bloco
-“Proporções gerais” da linha 5324 que sobrescreve a escala compacta original).
-A auditoria item a item está em `docs/AUDITORIA-VISUAL-MVP.md`. Destaques:
+O visual do PySide6 segue as proporções documentadas nesta seção. Destaques:
 
 - **Escala do MVP**: sidebar 268 px, topbar 68 px (padding 0 20, gap 18),
   item de nav 40 px / ícone 19 px / texto 13.5 px, `.btn` 38 px / 0 16 /
@@ -373,12 +371,13 @@ make clean-all       # DESTRUTIVO: clean + .venv + logs
 | IMG_INICIO **Dashboard** | Status da conexão, VNFs, últimas operações de auditoria |
 | [MAPA] **Topologia / VNFs** | Canvas SDN interativo, seleção de alvo SSH |
 | IMG_CLIPBOARD **Configuração Atual** | `display current-configuration` com filtros |
+| IMG_SETTINGS **Config Básica** | Configuração básica do dispositivo (admin) |
 | IMG_MUNDO **Roteamento** | Tabela de roteamento, BGP, OSPF |
 | IMG_SINAL **ARP** | Tabela ARP via CLI |
 | [PC] **Info do Sistema** | Versão, CPU, memória, interfaces, LLDP |
 | ⌨ **Editor de Comandos** | Editor CLI com 21 templates, streaming de output |
 | [DVD2] **Backup** | Backup da running-config para arquivo |
-| IMG_RAIO **Serviços** | Catálogo completo de 144 comandos por tipo de VNF |
+| IMG_RAIO **Serviços** | Catálogo completo de 164 comandos por tipo de VNF |
 | [CHAVE_FENDA] **Manutenção** | Dev tools, scans de agentes, setup |
 
 

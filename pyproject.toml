@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "huawei-manager"
 dynamic = ["version"]
+requires-python = ">=3.12"
 dependencies = [
     "netmiko~=4.4.0",
     "python-dotenv~=1.0.1",
@@ -57,3 +58,11 @@ fixable = ["E", "F", "W", "I"]
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv", "setup"]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    # napalm-huawei-vrp importa telnetlib (removido do stdlib no 3.13);
+    # o extra 'napalm' já inclui standard-telnetlib, mas a lib ainda emite
+    # DeprecationWarning. Escopo restrito ao módulo da dependência.
+    "ignore:telnetlib was removed in Python 3.13.*:DeprecationWarning:napalm_huawei_vrp.*",
+]

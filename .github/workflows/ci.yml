@@ -26,8 +26,8 @@ jobs:
       - name: Security scan (bandit)
         run: |
           pip install bandit[toml]
-          bandit -r src/huawei_manager/ -c pyproject.toml || true
+          bandit -r src/huawei_manager/ -c pyproject.toml
       - name: Test + Coverage (pytest)
-        run: pytest tests/ -q --cov=src/huawei_manager --cov-report=term --cov-fail-under=60
+        run: pytest tests/ -q --cov=src/huawei_manager --cov-report=term --cov-fail-under=70
       - name: Typecheck (pyright)
         run: pyright

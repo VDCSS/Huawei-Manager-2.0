@@ -104,13 +104,12 @@ def test_init_sets_module_level_constants():
 
 
 def test_init_secrets_fallback():
-    """When get_backend raises, init falls back to EnvBackend."""
+    """Fail-closed F0: quando get_backend falha, init() levanta RuntimeError."""
     import huawei_manager._config as _cfg
 
     with patch.object(_cfg, "get_backend", side_effect=RuntimeError("no vault")):
-        _cfg.init()
-
-    assert _cfg._secrets is not None
+        with pytest.raises(RuntimeError, match="no vault"):
+            _cfg.init()
 
 
 # ── Auth tests removed ────────────────────────────────────────────────
