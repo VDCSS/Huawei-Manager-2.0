@@ -24,7 +24,7 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon, QPixmap, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
@@ -1546,7 +1546,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
                 is_danger=is_danger,
             )
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self, event: QResizeEvent) -> None:
         """Garante que overlays e o drawer redimensionem com a janela."""
         super().resizeEvent(event)
         drawer = getattr(self, "_drawer", None)

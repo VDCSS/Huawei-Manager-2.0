@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QFontMetricsF,
     QLinearGradient,
     QPainter,
+    QPaintEvent,
     QPen,
     QPixmap,
 )
@@ -302,7 +303,7 @@ class NeonButton(QPushButton):
         return QSize(120, _C.NAV_ITEM_HEIGHT)
 
     # ── pintura ──────────────────────────────────────────────────────
-    def paintEvent(self, _event) -> None:  # noqa: N802 (API Qt)
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 (API Qt)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)

@@ -155,7 +155,7 @@ def _fake_executor(monkeypatch, *, diff: str = "- old\n+ new"):
     executor.apply.return_value = ApplyResult(
         snapshot="snap pré", output="cfg ok", duration_ms=5.0)
     cls = MagicMock(return_value=executor)
-    monkeypatch.setattr("huawei_manager.tabs.services.handlers.NapalmVRPBackend",
+    monkeypatch.setattr("huawei_manager.tabs.services.executor.NapalmVRPBackend",
                         cls)
     return executor, cls
 
@@ -163,7 +163,7 @@ def _fake_executor(monkeypatch, *, diff: str = "- old\n+ new"):
 def _backend(monkeypatch, backend: str = BACKEND_NAPALM,
              warning: str = "") -> None:
     monkeypatch.setattr(
-        "huawei_manager.tabs.services.handlers.resolve_backend",
+        "huawei_manager.tabs.services.executor.resolve_backend",
         lambda: (backend, warning),
     )
 
@@ -175,7 +175,7 @@ def test_netmiko_padrao_nao_toca_napalm(monkeypatch) -> None:
     monkeypatch.delenv(BACKEND_ENV, raising=False)
     _backend(monkeypatch, BACKEND_NETMIKO)
     napalm_cls = MagicMock()
-    monkeypatch.setattr("huawei_manager.tabs.services.handlers.NapalmVRPBackend",
+    monkeypatch.setattr("huawei_manager.tabs.services.executor.NapalmVRPBackend",
                         napalm_cls)
     h, st, ctx = _make()
     svc = _make_svc()
@@ -337,7 +337,7 @@ def test_napalm_sem_bridge_aplica_sem_confirmacao(monkeypatch) -> None:
 def test_servico_leitura_ignora_napalm(monkeypatch) -> None:
     _backend(monkeypatch, BACKEND_NAPALM)
     napalm_cls = MagicMock()
-    monkeypatch.setattr("huawei_manager.tabs.services.handlers.NapalmVRPBackend",
+    monkeypatch.setattr("huawei_manager.tabs.services.executor.NapalmVRPBackend",
                         napalm_cls)
     h, st, ctx = _make()
     svc = _make_svc(config_mode=False)

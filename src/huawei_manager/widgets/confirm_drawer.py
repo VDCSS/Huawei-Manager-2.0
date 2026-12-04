@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -285,7 +286,7 @@ class ConfirmDrawer(QWidget):
         self.raise_()
         self.cancel_btn.setFocus()
 
-    def keyPressEvent(self, event) -> None:
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         from PySide6.QtCore import Qt
 
         if event.key() == Qt.Key.Key_Escape:
@@ -294,7 +295,7 @@ class ConfirmDrawer(QWidget):
             return
         super().keyPressEvent(event)
 
-    def _on_scrim_press(self, event) -> None:
+    def _on_scrim_press(self, event: QMouseEvent) -> None:
         # Confirmações destrutivas não fecham com clique fora.
         if getattr(self, "_is_danger", False):
             event.accept()
