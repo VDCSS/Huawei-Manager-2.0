@@ -49,8 +49,14 @@ def test_service_registry_unique_ids():
 
 
 def test_doc_references_no_deleted_mvp():
-    """README e AGENTS.md não referenciam o diretório huawei-manager-mvp-main (deletado)."""
-    for doc in [Path("README.md"), Path("AGENTS.md")]:
+    """Docs versionados não referenciam o diretório MVP deletado.
+
+    ``AGENTS.md`` é local-only (está no ``.gitignore``), então só é
+    checado quando presente — no CI apenas ``README.md`` é validado.
+    """
+    docs = [p for p in (Path("README.md"), Path("AGENTS.md")) if p.is_file()]
+    assert Path("README.md") in docs, "README.md ausente do repo"
+    for doc in docs:
         text = doc.read_text(encoding="utf-8")
         assert "huawei-manager-mvp-main" not in text, f"{doc} referencia huawei-manager-mvp-main deletado"
         assert "mvp-desktop" not in text, f"{doc} referencia mvp-desktop deletado"

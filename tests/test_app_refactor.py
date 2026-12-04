@@ -6,6 +6,7 @@ Validam que:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 
@@ -36,9 +37,14 @@ def test_legacy_handlers_importable():
 def test_core_suite_runs():
     """O suite principal roda sem falhas novas introdutórias.
 
-    Verifica que o número de testes passados não diminuiu em relação
-    à contagem base (1985 aprovados antes das mudanças). Esta é uma
-    garantia de que a refatoramento não quebrou o existente.
+    Verifica que (a) o subprocesso completa com ``returncode == 0`` e
+    (b) o número de testes passados não diminuiu em relação à contagem
+    base (1985 aprovados antes das mudanças).
+
+    O resumo do pytest é a **última** ocorrência de ``N passed`` — a
+    primeira pode ser o token de ``N failed, M passed`` (bug que fazia
+    ``int("1")`` no CI). Falhas do subprocesso são reportadas com o
+    stdout/stderr completos, nunca em silêncio.
     """
     result = subprocess.run(
         [
@@ -53,15 +59,22 @@ def test_core_suite_runs():
         cwd=".",
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=300,
     )
-    stdout = result.stdout
-    if "passed" in stdout.lower():
-        passed_line = [l for l in stdout.splitlines() if "passed" in l.lower()][0]
-        passed = int(passed_line.split()[0])
-        # Base original: 1985 passed, 1 skipped. Aceitamos >= 1950 como
-        # sinal de que não houve regressão significativa.
-        assert passed >= 1950, (
-            f"Regrediu: apenas {passed} testes passaram "
-            f"(base original 1985, esperado >= 1950)"
-        )
+    matches = re.findall(r"(\d+)\s+passed", result.stdout)
+    assert matches, (
+        f"pytest subprocesso não reportou 'passed' (rc={result.returncode})\n"
+        f"--- stdout ---\n{result.stdout[-4000:]}\n"
+        f"--- stderr ---\n{result.stderr[-4000:]}"
+    )
+    assert result.returncode == 0, (
+        f"suite principal falhou (rc={result.returncode})\n"
+        f"--- stdout ---\n{result.stdout[-4000:]}"
+    )
+    passed = int(matches[-1])
+    # Base original: 1985 passed, 1 skipped. Aceitamos >= 1950 como
+    # sinal de que não houve regressão significativa.
+    assert passed >= 1950, (
+        f"Regrediu: apenas {passed} testes passaram "
+        f"(base original 1985, esperado >= 1950)"
+    )
