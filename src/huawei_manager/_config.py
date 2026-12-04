@@ -115,13 +115,13 @@ def init() -> None:
     )
     _fh.setLevel(logging.DEBUG)
     _fh.setFormatter(logging.Formatter(
-        "%(asctime)s [%(levelname)-7s] %(name) \u2014 %(message)s"
+        "%(asctime)s [%(levelname)-7s] %(name)s \u2014 %(message)s"
     ))
 
     _sh = logging.StreamHandler()
     _sh.setLevel(logging.INFO)
     _sh.setFormatter(logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(name) \u2014 %(message)s",
+        "%(asctime)s [%(levelname)s] %(name)s \u2014 %(message)s",
         datefmt="%H:%M:%S"
     ))
 

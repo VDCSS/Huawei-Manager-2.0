@@ -41,7 +41,15 @@ def test_core_suite_runs():
     garantia de que a refatoramento não quebrou o existente.
     """
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests/", "-q", "--tb=line"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/",
+            "-q",
+            "--tb=line",
+            "--ignore=tests/test_app_refactor.py",
+        ],
         cwd=".",
         capture_output=True,
         text=True,
