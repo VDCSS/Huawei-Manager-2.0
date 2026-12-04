@@ -76,7 +76,7 @@ class _UdpListener(ABC):
 
     kind = "udp"
 
-    def __init__(self, bus: IEventBus, host: str = "0.0.0.0",
+    def __init__(self, bus: IEventBus, host: str = "0.0.0.0",  # nosec B104 — bind LAN deliberado (alertas push); porta efêmera
                  port: int = 0) -> None:
         self._bus = bus
         self._host = host
@@ -350,7 +350,7 @@ def _port(value: str | None, default: int) -> int:
 def start_alert_listeners(
     bus: IEventBus,
     env: Mapping[str, str] | None = None,
-    host: str = "0.0.0.0",
+    host: str = "0.0.0.0",  # nosec B104 — default de bind LAN deliberado (ver _UdpListener)
 ) -> list[EventSource]:
     """Liga as fontes push habilitadas por ambiente.
 

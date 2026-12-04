@@ -112,7 +112,7 @@ def preset_path() -> Path:
             fallback.mkdir(parents=True, exist_ok=True)
             base = fallback
         except OSError:
-            base = Path("/tmp/huawei_manager")
+            base = Path("/tmp/huawei_manager")  # nosec B108 — fallback de presets, não input de comando
             base.mkdir(parents=True, exist_ok=True)
     return base / "traffic_policy_presets.json"
 

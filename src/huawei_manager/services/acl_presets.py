@@ -113,7 +113,7 @@ def profile_path() -> Path:
             fallback.mkdir(parents=True, exist_ok=True)
             base = fallback
         except OSError:
-            base = Path("/tmp/huawei_manager")
+            base = Path("/tmp/huawei_manager")  # nosec B108 — fallback de presets, não input de comando
             base.mkdir(parents=True, exist_ok=True)
     return base / "acl_presets.json"
 
@@ -146,7 +146,7 @@ def validate_profile(profile: AclBlockProfile) -> AclBlockProfile:
     if not acl_name:
         raise _fail("nome de ACL vazio")
     ip = validate_value(_SPEC_IP, profile.destination_ip)
-    mask = validate_value(_SPEC_MASK, profile.destination_mask) or "0.0.0.0"
+    mask = validate_value(_SPEC_MASK, profile.destination_mask) or "0.0.0.0"  # nosec B104 — máscara any, não bind
     if mask == "any":
         # "any" casaria tudo — não faz sentido como máscara de destino de
         # uma regra de bloqueio pontual.

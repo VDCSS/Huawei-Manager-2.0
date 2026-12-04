@@ -184,7 +184,7 @@ def validate_value(spec: ParamSpec, raw: str | None) -> str:
                 # exato). Normalizada para a forma longa — é assim que o
                 # device grava a máscara no running-config (a âncora de
                 # verificação precisa casar).
-                return "0.0.0.0"
+                return "0.0.0.0"  # nosec B104 — wildcard any/mask padrão, não bind
             try:
                 return str(ipaddress.IPv4Address(value))
             except ValueError as exc:

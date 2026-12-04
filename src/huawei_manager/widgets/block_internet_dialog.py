@@ -190,7 +190,7 @@ class BlockInternetDialog(QDialog):
             ("acl_name", "Nome da ACL:", "bloqueio-padrão"),
             ("acl_number", "Número da ACL:", str(ACL_BLOCK_RANGE[0])),
             ("destination_ip", "IP de destino:", "203.0.113.10"),
-            ("destination_mask", "Máscara destino:", "0.0.0.0"),
+            ("destination_mask", "Máscara destino:", "0.0.0.0"),  # nosec B104 — placeholder de UI, não bind
             ("interface", "Interface:", "GigabitEthernet0/0/0"),
         ]
         for key, label, default in fields:

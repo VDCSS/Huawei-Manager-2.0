@@ -167,7 +167,7 @@ class UserRepository:
             set_clauses = [f"{k} = ?" for k in updates]
             params = list(updates.values()) + [user_id]
             self._conn.execute(
-                f"UPDATE users SET {', '.join(set_clauses)} WHERE id = ?",
+                f"UPDATE users SET {', '.join(set_clauses)} WHERE id = ?",  # nosec B608 — set_clauses fixas (whitelist) + placeholders ?
                 params,
             )
             self._conn.commit()

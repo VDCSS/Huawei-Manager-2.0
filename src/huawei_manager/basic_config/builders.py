@@ -172,7 +172,7 @@ ACL_ADVANCED_RULE_SPECS = (
     ParamSpec("wildcard", "Wildcard de origem", ParamKind.WILDCARD),
     ParamSpec("destination", "IP de destino", ParamKind.IPV4, required=False),
     ParamSpec("destination_wildcard", "Wildcard de destino",
-              ParamKind.WILDCARD, required=False, default="0.0.0.0"),
+              ParamKind.WILDCARD, required=False, default="0.0.0.0"),  # nosec B104 — wildcard de spec de UI, não bind
     ParamSpec("destination_port", "Porta de destino", ParamKind.PORT,
               required=False),
 )

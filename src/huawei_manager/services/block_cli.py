@@ -431,7 +431,7 @@ def parse_destination(raw: str) -> tuple[str, str, str]:
         return ("ip", ip_part, cidr_to_wildcard(prefix))
     try:
         ipaddress.IPv4Address(token)
-        return ("ip", token, "0.0.0.0")
+        return ("ip", token, "0.0.0.0")  # nosec B104 — wildcard 0.0.0.0/0 de ACL, não bind
     except ipaddress.AddressValueError:
         pass
     if _DOMAIN_RE.match(token):
@@ -490,7 +490,7 @@ def resolve_destinations(
                 raise _fail(
                     f"DNS de '{value}' devolveu IP inválido: '{ip}'"
                 ) from exc
-            out.append((str(ip), "0.0.0.0"))
+            out.append((str(ip), "0.0.0.0"))  # nosec B104 — wildcard 0.0.0.0/0 de ACL, não bind
     return tuple(out)
 
 
