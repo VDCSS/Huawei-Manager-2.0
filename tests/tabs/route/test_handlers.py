@@ -13,49 +13,21 @@ from huawei_manager.exceptions import SdnError
 from huawei_manager.tabs._contract import TabContext
 from huawei_manager.tabs.route.handlers import RouteHandlers
 from huawei_manager.tabs.route.state import RouteState
+from tests.fixtures.tab_ctx import make_ctx
 
 
 def _make(**overrides) -> tuple[RouteHandlers, RouteState, TabContext]:
     """(handlers, state, ctx) — drv é getter no ctx (lambda sobre o mock)."""
     drv = overrides.pop("drv", MagicMock())
-    fields: dict = dict(
-        sb=MagicMock(),
+    defaults: dict[str, object] = dict(
         audit=None,
-        event_bus=MagicMock(),
-        role=lambda: "admin",
-        device=lambda: None,
         dispatch=lambda fn: fn() if callable(fn) else None,
-        require_access=lambda level: True,
         spawn_io=lambda fn, *a: fn(*a),
         spawn_cpu=lambda fn, *a: fn(*a),
-        watcher=MagicMock(),
-        is_mock=lambda: False,
-        toggle_mock=lambda: False,
-        show_auth_dialog=lambda: None,
-        watcher_results=lambda: None,
-        set_watcher_results=MagicMock(),
-        session=MagicMock(),
-        run=MagicMock(),
-        set_status=MagicMock(),
-        touch_session=MagicMock(),
-        cmd_validator=None,
-        dry_run=None,
-        get_last_config_command=MagicMock(return_value=None),
-        set_last_config_command=MagicMock(),
         drv=lambda: drv,
-        devices=lambda: [],
-        show_page=MagicMock(),
-        svc_mode=lambda: "mock",
-        ui_bridge=lambda: None,
-        ensure_device_ready=MagicMock(return_value=None),
-        refresh_devices=MagicMock(),
-        show_device_dialog=MagicMock(),
-        delete_device=MagicMock(),
-        on_device_selected=MagicMock(),
-        clear_device_target=MagicMock(),
     )
-    fields.update(overrides)
-    ctx = TabContext(**fields)
+    defaults.update(overrides)
+    ctx = make_ctx(**defaults)
     state = RouteState()
     state.out = MagicMock()
     return RouteHandlers(ctx, state), state, ctx

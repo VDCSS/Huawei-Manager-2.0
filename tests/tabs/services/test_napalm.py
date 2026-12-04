@@ -31,6 +31,7 @@ from huawei_manager.services import ServiceDef
 from huawei_manager.tabs._contract import TabContext
 from huawei_manager.tabs.services.handlers import ServicesHandlers
 from huawei_manager.tabs.services.state import ServicesState
+from tests.fixtures.tab_ctx import make_ctx
 
 
 # ── fábricas ─────────────────────────────────────────────────────────
@@ -90,44 +91,18 @@ def _make(**overrides) -> tuple[ServicesHandlers, ServicesState, TabContext]:
     """(handlers, state, ctx) — modo cli síncrono por padrão (paridade legado)."""
     device = MagicMock()
     drv = overrides.pop("drv", MagicMock())
-    fields: dict = dict(
-        sb=MagicMock(),
+    defaults: dict[str, object] = dict(
         audit=None,
-        event_bus=MagicMock(),
-        role=lambda: "admin",
-        device=lambda: None,
         dispatch=lambda fn: fn() if callable(fn) else None,
-        require_access=lambda level: True,
         spawn_io=lambda fn, *a: fn(*a),
         spawn_cpu=lambda fn, *a: fn(*a),
-        watcher=MagicMock(),
-        is_mock=lambda: False,
-        toggle_mock=lambda: False,
-        show_auth_dialog=lambda: None,
-        watcher_results=lambda: None,
-        set_watcher_results=MagicMock(),
         session=None,
-        run=MagicMock(),
-        set_status=MagicMock(),
-        touch_session=MagicMock(),
-        cmd_validator=None,
-        dry_run=None,
-        get_last_config_command=MagicMock(return_value=None),
-        set_last_config_command=MagicMock(),
         drv=lambda: drv,
-        devices=lambda: [],
-        show_page=MagicMock(),
-        svc_mode=lambda: "cli",
-        ui_bridge=lambda: None,
+        svc_mode=lambda: 'cli',
         ensure_device_ready=MagicMock(return_value=device),
-        refresh_devices=MagicMock(),
-        show_device_dialog=MagicMock(),
-        delete_device=MagicMock(),
-        on_device_selected=MagicMock(),
-        clear_device_target=MagicMock(),
     )
-    fields.update(overrides)
-    ctx = TabContext(**fields)
+    defaults.update(overrides)
+    ctx = make_ctx(**defaults)
     state = ServicesState()
     state.output = MagicMock()
     state.device_lbl = MagicMock()

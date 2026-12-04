@@ -12,48 +12,22 @@ from unittest.mock import MagicMock
 from huawei_manager.tabs._contract import TabContext
 from huawei_manager.tabs.manutencao.page import ManutencaoTab
 from huawei_manager.tabs.manutencao.state import ManutencaoState
+from tests.fixtures.tab_ctx import make_ctx
 
 
 def _make_ctx(**overrides: Any) -> TabContext:
     """TabContext fake — mesmos defaults de test_handlers.py."""
-    fields: dict[str, Any] = dict(
-        sb=MagicMock(),
+    defaults: dict[str, object] = dict(
         audit=None,
-        event_bus=MagicMock(),
-        role=lambda: "tecnico",
-        device=lambda: None,
+        role=lambda: 'tecnico',
         dispatch=lambda fn: fn() if callable(fn) else None,
-        require_access=lambda level: True,
         spawn_io=lambda fn, *args: fn(*args),
         spawn_cpu=lambda fn, *args: fn(*args),
-        watcher=MagicMock(),
-        is_mock=lambda: False,
-        toggle_mock=lambda: False,
-        show_auth_dialog=lambda: None,
-        watcher_results=lambda: None,
-        set_watcher_results=MagicMock(),
-        session=MagicMock(),
-        run=MagicMock(),
-        set_status=MagicMock(),
-        touch_session=MagicMock(),
-        cmd_validator=None,
-        dry_run=None,
         get_last_config_command=lambda: None,
-        set_last_config_command=MagicMock(),
         drv=lambda: MagicMock(),
-        devices=lambda: [],
-        show_page=MagicMock(),
-        svc_mode=lambda: "mock",
-        ui_bridge=lambda: None,
-        ensure_device_ready=MagicMock(return_value=None),
-        refresh_devices=MagicMock(),
-        show_device_dialog=MagicMock(),
-        delete_device=MagicMock(),
-        on_device_selected=MagicMock(),
-        clear_device_target=MagicMock(),
     )
-    fields.update(overrides)
-    return TabContext(**fields)
+    defaults.update(overrides)
+    return make_ctx(**defaults)
 
 
 def _make_tab(**ctx_overrides: Any) -> tuple[ManutencaoTab, ManutencaoState]:

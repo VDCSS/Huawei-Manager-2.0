@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from huawei_manager.tabs._contract import TabContext
 from huawei_manager.tabs.topology import TopologyTab
 from huawei_manager.topology import TopologyCanvas
+from tests.fixtures.tab_ctx import make_ctx
 
 
 @pytest.fixture(autouse=True)
@@ -25,45 +26,16 @@ def _app():
 def _fake_ctx(**overrides) -> TabContext:
     """TabContext fake com todos os 34 campos; overrides por teste."""
     drv = overrides.pop("drv", MagicMock())
-    fields: dict = dict(
-        sb=MagicMock(),
+    defaults: dict[str, object] = dict(
         audit=None,
-        event_bus=MagicMock(),
-        role=lambda: "admin",
-        device=lambda: None,
         dispatch=lambda fn: fn() if callable(fn) else None,
-        require_access=lambda level: True,
         spawn_io=MagicMock(),
         spawn_cpu=MagicMock(),
-        watcher=MagicMock(),
-        is_mock=lambda: False,
-        toggle_mock=lambda: False,
-        show_auth_dialog=lambda: None,
-        watcher_results=lambda: None,
-        set_watcher_results=MagicMock(),
-        session=MagicMock(),
-        run=MagicMock(),
-        set_status=MagicMock(),
-        touch_session=MagicMock(),
-        cmd_validator=None,
-        dry_run=None,
-        get_last_config_command=MagicMock(return_value=None),
-        set_last_config_command=MagicMock(),
         drv=lambda: drv,
-        devices=lambda: [],
-        show_page=MagicMock(),
-        svc_mode=lambda: "mock",
-        ui_bridge=lambda: None,
-        ensure_device_ready=MagicMock(return_value=None),
-        refresh_devices=MagicMock(),
-        show_device_dialog=MagicMock(),
-        delete_device=MagicMock(),
-        on_device_selected=MagicMock(),
-        clear_device_target=MagicMock(),
         toggle_connect=MagicMock(),
     )
-    fields.update(overrides)
-    return TabContext(**fields)
+    defaults.update(overrides)
+    return make_ctx(**defaults)
 
 
 class TestBuild:

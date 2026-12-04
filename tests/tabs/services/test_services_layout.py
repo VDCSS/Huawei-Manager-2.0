@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from huawei_manager.tabs._contract import TabContext
 from huawei_manager.tabs.services.page import ServicesTab
+from tests.fixtures.tab_ctx import make_ctx
 
 #: pytest-qt guarda apenas referências fracas — mantemos a página viva.
 _KEEP_ALIVE: list = []
@@ -61,44 +62,19 @@ def _sb_mock(running_config: str = "") -> MagicMock:
 
 
 def _fake_ctx(**overrides) -> TabContext:
-    fields: dict = dict(
+    defaults: dict[str, object] = dict(
         sb=_sb_mock(),
         audit=None,
-        event_bus=MagicMock(),
-        role=lambda: "admin",
         device=_device(),
         dispatch=lambda fn: fn() if callable(fn) else None,
-        require_access=lambda level: True,
         spawn_io=lambda fn, *a: fn(*a),
         spawn_cpu=lambda fn, *a: fn(*a),
-        watcher=MagicMock(),
-        is_mock=lambda: False,
-        toggle_mock=lambda: False,
-        show_auth_dialog=lambda: None,
-        watcher_results=lambda: None,
-        set_watcher_results=MagicMock(),
-        session=MagicMock(),
-        run=MagicMock(),
-        set_status=MagicMock(),
-        touch_session=MagicMock(),
-        cmd_validator=None,
-        dry_run=None,
-        get_last_config_command=MagicMock(return_value=None),
-        set_last_config_command=MagicMock(),
         drv=lambda: MagicMock(),
-        devices=lambda: [],
-        show_page=MagicMock(),
-        svc_mode=lambda: "cli",
-        ui_bridge=lambda: None,
+        svc_mode=lambda: 'cli',
         ensure_device_ready=MagicMock(return_value=True),
-        refresh_devices=MagicMock(),
-        show_device_dialog=MagicMock(),
-        delete_device=MagicMock(),
-        on_device_selected=MagicMock(),
-        clear_device_target=MagicMock(),
     )
-    fields.update(overrides)
-    return TabContext(**fields)
+    defaults.update(overrides)
+    return make_ctx(**defaults)
 
 
 def _build(qtbot, ctx: TabContext, svc_id: str | None = None):
