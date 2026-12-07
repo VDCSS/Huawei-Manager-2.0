@@ -194,8 +194,8 @@ class NeonButton(QPushButton):
     acento de 3 px fica encostada na borda esquerda (``left: -8px`` no MVP).
     """
 
-    _SIDE_INSET = 8
-    _PAD_X = 11
+    _SIDE_INSET = 3
+    _PAD_X = 7
     _ICON_SIZE = _C.NAV_ICON_SIZE
     _GAP = 11
 

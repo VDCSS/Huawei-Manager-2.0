@@ -695,7 +695,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             f"#sidebarHead {{ background: {C.BG_SIDEBAR};"
             f" border-bottom: 1px solid {C.BORDER_SOFT}; }}")
         head_layout = QHBoxLayout(head)
-        head_layout.setContentsMargins(16, 0, 12, 0)
+        head_layout.setContentsMargins(8, 0, 8, 0)
         head_layout.setSpacing(10)
         # Stretch inicial (0 = expandida, 1 = recolhida) centraliza o botão
         # de expandir quando a sidebar vira trilho de 72 px.
@@ -784,7 +784,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             lbl.setStyleSheet(
                 f"color: {C.FG_FAINT}; background: transparent;"
                 f" font: 600 10.5px '{C.FONT_UI_FAMILY}';"
-                f" padding: 12px 16px 7px 16px;")
+                f" padding: 10px 8px 6px 8px;")
             cat_layout.addWidget(lbl)
 
             for td in items:
