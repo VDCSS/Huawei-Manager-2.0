@@ -10,7 +10,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QVBoxLayout, QWidget,
+)
 
 import huawei_manager.constants as C
 
@@ -18,8 +21,10 @@ if TYPE_CHECKING:
     from PySide6.QtWidgets import QTextEdit
 
 __all__ = [
-    "badge", "card_frame", "chip", "css_label", "loading", "page_frame",
-    "page_layout", "page_title", "section_heading", "stat_label", "write",
+    "badge", "card_frame", "chip", "css_label", "form_btn", "form_card",
+    "form_field_row", "form_input", "form_label", "form_section", "loading",
+    "page_frame", "page_layout", "page_title", "section_heading",
+    "stat_label", "write",
 ]
 
 
@@ -176,6 +181,206 @@ def chip(parent: QWidget, text: str, color: str = C.FG_DIM, bg: str = "") -> QLa
 def badge(parent: QWidget, text: str, color: str = C.FG_DIM) -> QLabel:
     """Alias semântico para :func:`chip` (mantém leitura do MVP)."""
     return chip(parent, text, color)
+
+
+def form_label(
+    parent: QWidget, text: str, size: float | None = None, bold: bool = False,
+    color: str | None = None, bg: str = "",
+) -> QLabel:
+    """Label padronizado de campo de formulário.
+
+    Usa FORM_LABEL_SIZE/FORM_LABEL_WEIGHT de constants por padrão.
+    """
+    size = size if size is not None else C.FORM_LABEL_SIZE
+    color = color if color is not None else C.FG_DIM
+    lbl = QLabel(text, parent)
+    weight = "bold" if bold else "normal"
+    bg_css = f" background: {bg};" if bg else ""
+    lbl.setStyleSheet(
+        f"color: {color};{bg_css} font: {weight} {size}px {C.FONT_UI_FAMILY};"
+    )
+    return lbl
+
+
+def form_input(
+    parent: QWidget | None = None, placeholder: str = "", secret: bool = False,
+    height: int | None = None,
+) -> QLineEdit:
+    """QLineEdit padronizado com tokens de formulário (foco de alto contraste)."""
+    from PySide6.QtWidgets import QLineEdit
+    entry = QLineEdit(parent)
+    entry.setPlaceholderText(placeholder)
+    h = height if height is not None else C.FORM_INPUT_HEIGHT
+    entry.setMinimumHeight(h)
+    entry.setStyleSheet(f"""
+        QLineEdit {{
+            background-color: {C.BG_INPUT};
+            color: {C.FG_MAIN};
+            border: 1px solid {C.BORDER_NRM};
+            border-radius: {C.FORM_BORDER_RADIUS}px;
+            padding: {C.FORM_INPUT_PADDING};
+            selection-background-color: {C.NEON_CYAN};
+            selection-color: {C.BG_BASE};
+            font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};
+        }}
+        QLineEdit:hover {{
+            border-color: {C.BORDER_STRONG};
+        }}
+        QLineEdit:focus {{
+            border: 1px solid {C.FORM_FOCUS_BORDER};
+            background-color: {C.FORM_FOCUS_BG};
+        }}
+        QLineEdit:disabled {{
+            background-color: {C.FORM_DISABLED_BG};
+            color: {C.FORM_DISABLED_COLOR};
+            border: 1px solid {C.BORDER_SOFT};
+        }}
+    """)
+    if secret:
+        entry.setEchoMode(QLineEdit.EchoMode.Password)
+    return entry
+
+
+def form_combo(
+    parent: QWidget | None = None, items: tuple[str, ...] = (),
+    default: str = "", height: int | None = None,
+) -> QComboBox:
+    """QComboBox padronizado com tokens de formulário."""
+    from PySide6.QtWidgets import QComboBox
+    combo = QComboBox(parent)
+    combo.addItems(list(items))
+    if default:
+        combo.setCurrentText(default)
+    h = height if height is not None else C.FORM_INPUT_HEIGHT
+    combo.setMinimumHeight(h)
+    combo.setStyleSheet(f"""
+        QComboBox {{
+            background: {C.BG_INPUT}; color: {C.FG_MAIN};
+            border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px;
+            padding: {C.FORM_INPUT_PADDING};
+            font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};
+        }}
+        QComboBox:hover {{ border-color: {C.BORDER_STRONG}; }}
+        QComboBox:focus {{
+            border: 1px solid {C.FORM_FOCUS_BORDER};
+            background-color: {C.FORM_FOCUS_BG};
+        }}
+        QComboBox:disabled {{
+            background: {C.FORM_DISABLED_BG}; color: {C.FORM_DISABLED_COLOR};
+            border: 1px solid {C.BORDER_SOFT};
+        }}
+        QComboBox::drop-down {{
+            border: none; border-left: 1px solid {C.BORDER_SOFT}; width: 22px;
+        }}
+        QComboBox QAbstractItemView {{
+            background: {C.BG_CARD}; color: {C.FG_MAIN};
+            border: 1px solid {C.BORDER_STRONG};
+            border-radius: {C.FORM_BORDER_RADIUS}px;
+            padding: 6px;
+            outline: none;
+            selection-background-color: {C.rgba(C.NEON_CYAN, 0.16)};
+            selection-color: {C.NEON_CYAN};
+        }}
+    """)
+    return combo
+
+
+def form_checkbox(
+    parent: QWidget | None = None, text: str = "", checked: bool = False,
+) -> QCheckBox:
+    """QCheckBox padronizado com fonte e cor de formulário."""
+    from PySide6.QtWidgets import QCheckBox
+    chk = QCheckBox(text, parent)
+    chk.setChecked(checked)
+    chk.setStyleSheet(
+        f"QCheckBox {{ color: {C.FG_MAIN}; font: {C.FORM_CHECKBOX_SIZE}px {C.FONT_UI_FAMILY}; spacing: 8px; }}"
+        f"QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {C.BORDER_STRONG}; border-radius: 4px; background: {C.BG_INPUT}; }}"
+        f"QCheckBox::indicator:checked {{ background: {C.NEON_CYAN}; border-color: {C.NEON_CYAN}; }}"
+    )
+    return chk
+
+
+def form_field_row(
+    parent: QWidget, label: str, widget: QWidget, label_width: int = 130,
+    label_color: str | None = None, spacing: int = 10,
+) -> QWidget:
+    """Linha de campo: label à esquerda (largura fixa) + widget à direita."""
+    row = QWidget(parent)
+    row.setStyleSheet("background: transparent;")
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(spacing)
+
+    lbl = QLabel(label, row)
+    lbl.setFixedWidth(label_width)
+    lbl.setStyleSheet(_ui_css_label(C.FG_DIM, "", C.FORM_LABEL_SIZE))
+    layout.addWidget(lbl)
+    layout.addWidget(widget, stretch=1)
+    return row
+
+
+def _ui_css_label(color: str, bg: str = "", font_size: float = 12, bold: bool = False) -> str:
+    """Wrapper interno para css_label com parâmetros ajustados."""
+    weight = "bold" if bold else "normal"
+    bg_css = f" background: {bg};" if bg else ""
+    return f"color: {color};{bg_css} font: {weight} {font_size}px {C.FONT_UI_FAMILY};"
+
+
+def form_card(
+    parent: QWidget,
+    margins: tuple[int, int, int, int] = C.FORM_SECTION_PAD,
+    spacing: int = C.FORM_FIELD_SPACING,
+) -> tuple[QFrame, QVBoxLayout]:
+    """Cartão de seção de formulário com borda e raio padronizados."""
+    card = QFrame(parent)
+    card.setStyleSheet(
+        f"QFrame {{ background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; "
+        f"border-radius: {C.FORM_BORDER_RADIUS}px; }}"
+    )
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(*margins)
+    layout.setSpacing(spacing)
+    return card, layout
+
+
+def form_section_title(parent: QWidget, text: str, hint: str = "") -> QWidget:
+    """Título de seção de formulário com dica opcional à direita."""
+    row = QWidget(parent)
+    row.setStyleSheet("background: transparent;")
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(16)
+
+    lbl = QLabel(text.upper(), row)
+    lbl.setStyleSheet(
+        f"color: {C.FG_DIM}; background: transparent; "
+        f"font: {C.FORM_LABEL_WEIGHT} {C.FORM_SECTION_TITLE_SIZE}px {C.FONT_UI_FAMILY};"
+    )
+    layout.addWidget(lbl)
+
+    if hint:
+        hint_lbl = QLabel(hint, row)
+        hint_lbl.setWordWrap(True)
+        hint_lbl.setStyleSheet(
+            f"color: {C.FORM_HELP_COLOR}; background: transparent; "
+            f"font: {C.FORM_HELP_SIZE}px {C.FONT_UI_FAMILY};"
+        )
+        layout.addWidget(hint_lbl)
+
+    layout.addStretch()
+    return row
+
+
+def form_btn(
+    parent: QWidget, text: str, command, color: str = C.NEON_CYAN,
+    variant: str = "default", height: int = C.FORM_BTN_HEIGHT,
+) -> QPushButton:
+    """Botão de ação padronizado do formulário."""
+    from huawei_manager.widgets.neon_button import action_button
+    btn = action_button(parent, text, command, color, variant)
+    btn.setMinimumHeight(height)
+    btn.setStyleSheet(btn.styleSheet() + f"\nQPushButton {{ font: 500 {C.FORM_BTN_FONT_SIZE}px {C.FONT_UI_FAMILY}; padding: {C.FORM_BTN_PADDING}; }}")
+    return btn
 
 
 def write(out: QTextEdit | None, text: str, dispatch: Callable[..., None]) -> None:

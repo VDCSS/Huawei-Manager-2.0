@@ -691,11 +691,11 @@ class ServicesTab:
 
         preview = QPlainTextEdit(pf)
         preview.setReadOnly(True)
-        preview.setMaximumHeight(130)
+        preview.setMaximumHeight(C.FORM_PREVIEW_HEIGHT)
         preview.setStyleSheet(
-            f"background: {C.BG_BASE}; color: {C.FG_CODE}; "
-            f"border: 1px solid {C.BORDER_NRM}; border-radius: 3px; "
-            f"font-family: {C.FONT_LARGE[0]}; font-size: 11px;"
+            f"QPlainTextEdit {{ background: {C.BG_CODE}; color: {C.FG_CODE}; "
+            f"border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+            f"font-family: {C.FONT_LARGE[0]}; font-size: {C.FORM_PREVIEW_FONT}px; }}"
         )
         pf_layout.addWidget(preview)
 
@@ -753,31 +753,13 @@ class ServicesTab:
             pf_layout.addWidget(row)
 
             lbl = QLabel(f"{label}:", row)
-            lbl.setFixedWidth(100)
-            lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", 11))
+            lbl.setFixedWidth(120)
+            lbl.setStyleSheet(_ui.css_label(C.FG_DIM, "", C.FORM_LABEL_SIZE))
             row_layout.addWidget(lbl)
 
-            entry = QLineEdit(row)
-            if label in secret_labels:
-                entry.setEchoMode(QLineEdit.EchoMode.Password)
+            entry = _ui.form_input(
+                row, placeholder=default or "", secret=(label in secret_labels))
             entry.setText(default)
-            entry.setMinimumHeight(38)
-            entry.setStyleSheet(f"""
-                QLineEdit {{
-                    background: {C.BG_INPUT}; color: {C.FG_MAIN};
-                    border: 1px solid {C.BORDER_NRM}; border-radius: 6px;
-                    padding: 0px 11px; font: 13px {C.FONT_UI_FAMILY};
-                    selection-background-color: {C.NEON_CYAN};
-                    selection-color: {C.BG_BASE};
-                }}
-                QLineEdit:hover {{
-                    border-color: {C.BORDER_STRONG};
-                }}
-                QLineEdit:focus {{
-                    border: 1px solid {C.NEON_CYAN};
-                    background: {C.BG_SURFACE_2};
-                }}
-            """)
             row_layout.addWidget(entry, stretch=1)
             self.state.param_entries[label] = entry
 

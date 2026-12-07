@@ -76,6 +76,36 @@ BTN_MIN_HEIGHT      = 38    # .btn min-height
 BTN_FONT_SIZE       = 13.5  # .btn font-size
 FIELD_MIN_HEIGHT    = 42    # .field input min-height
 
+# ─── FORMULÁRIOS — design tokens padronizados (todos os formulários) ───
+FORM_LABEL_SIZE      = 11     # tamanho da fonte dos labels de campo
+FORM_LABEL_WEIGHT    = 600    # peso da fonte dos labels
+FORM_INPUT_SIZE      = 13     # tamanho da fonte dos inputs
+FORM_INPUT_HEIGHT    = 42     # altura mínima dos inputs
+FORM_INPUT_PADDING   = "0px 12px"   # padding lateral dos inputs
+FORM_BORDER_RADIUS   = 6      # raio de borda dos inputs/cartões
+FORM_FIELD_SPACING   = 6      # espaçamento vertical entre campos
+FORM_SECTION_PAD     = (12, 14, 12, 14)  # padding das seções (top, right, bottom, left)
+FORM_SECTION_GAP     = 10     # espaçamento entre seções
+FORM_SECTION_TITLE_SIZE = 10  # tamanho do título da seção
+FORM_PREVIEW_HEIGHT  = 130    # altura da pré-visualização do bloco
+FORM_PREVIEW_FONT    = 11     # tamanho da fonte da pré-visualização
+FORM_BTN_HEIGHT      = 38     # altura dos botões de ação
+FORM_BTN_FONT_SIZE   = 13     # tamanho da fonte dos botões
+FORM_BTN_PADDING     = "0px 16px"   # padding dos botões
+FORM_CHECKBOX_SIZE   = 13     # tamanho da fonte dos checkboxes
+FORM_HELP_SIZE       = 10     # tamanho do texto de ajuda
+FORM_HELP_COLOR      = C.FG_FAINT  # cor do texto de ajuda
+
+# Cores de foco de alto contraste (tema escuro)
+FORM_FOCUS_BORDER    = C.NEON_CYAN    # borda de foco dos inputs
+FORM_FOCUS_BG        = C.BG_SURFACE_2 # fundo de foco dos inputs
+FORM_ERROR_BORDER    = C.NEON_RED     # borda de erro
+FORM_ERROR_COLOR     = C.NEON_RED     # cor de erro
+FORM_SUCCESS_COLOR   = C.NEON_GREEN   # cor de sucesso
+FORM_DISABLED_BG     = C.BG_SURFACE_2 # fundo de disabled
+FORM_DISABLED_COLOR  = C.FG_FAINT     # texto de disabled
+FORM_PLACEHOLDER_COLOR = C.FG_DIM     # cor do placeholder
+
 # Único formato de backup suportado (running-config → .txt)
 BACKUP_FMT_TEXT = "Texto (.txt)"
 

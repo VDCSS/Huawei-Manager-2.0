@@ -38,17 +38,33 @@ from huawei_manager.tabs import _ui
 
 _INPUT_STYLE = f"""
     QLineEdit, QComboBox {{
-        background: {C.BG_BASE}; color: {C.NEON_CYAN};
-        border: 1px solid {C.BORDER_NRM}; border-radius: 3px;
-        padding: 3px 6px; font: 12px {C.FONT_UI_FAMILY};
+        background: {C.BG_INPUT}; color: {C.FG_MAIN};
+        border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px;
+        padding: {C.FORM_INPUT_PADDING};
+        font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};
+    }}
+    QLineEdit:hover, QComboBox:hover {{
+        border-color: {C.BORDER_STRONG};
     }}
     QLineEdit:focus, QComboBox:focus {{
-        border: 1px solid {C.NEON_CYAN};
+        border: 1px solid {C.FORM_FOCUS_BORDER};
+        background-color: {C.FORM_FOCUS_BG};
     }}
-    QComboBox::drop-down {{ border: none; }}
+    QLineEdit:disabled, QComboBox:disabled {{
+        background: {C.FORM_DISABLED_BG}; color: {C.FORM_DISABLED_COLOR};
+        border: 1px solid {C.BORDER_SOFT};
+    }}
+    QComboBox::drop-down {{
+        border: none; border-left: 1px solid {C.BORDER_SOFT}; width: 22px;
+    }}
     QComboBox QAbstractItemView {{
-        background: {C.BG_INPUT}; color: {C.NEON_CYAN};
-        selection-background-color: {C.NEON_PURP};
+        background: {C.BG_CARD}; color: {C.FG_MAIN};
+        border: 1px solid {C.BORDER_STRONG};
+        border-radius: {C.FORM_BORDER_RADIUS}px;
+        padding: 6px;
+        outline: none;
+        selection-background-color: {C.rgba(C.NEON_CYAN, 0.16)};
+        selection-color: {C.NEON_CYAN};
     }}
 """
 
@@ -122,23 +138,27 @@ class FormWidget(QWidget):
     def _build(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        for section in self._spec.sections:
+        outer.setSpacing(C.FORM_FIELD_SPACING)
+        for idx, section in enumerate(self._spec.sections):
             frame = QFrame(self)
             frame.setStyleSheet(
                 f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; "
-                "border-radius: 4px;"
+                f"border-radius: {C.FORM_BORDER_RADIUS}px;"
             )
             fl = QVBoxLayout(frame)
-            fl.setContentsMargins(8, 4, 8, 6)
+            fl.setContentsMargins(*C.FORM_SECTION_PAD)
+            fl.setSpacing(C.FORM_FIELD_SPACING)
 
             title = QLabel(section.title.upper(), frame)
-            title.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 10, True))
+            title.setStyleSheet(
+                _ui.css_label(C.FG_DIM, C.BG_INPUT, C.FORM_SECTION_TITLE_SIZE, True)
+            )
             fl.addWidget(title)
 
             if section.hint:
                 hint = QLabel(section.hint, frame)
                 hint.setWordWrap(True)
-                hint.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 10))
+                hint.setStyleSheet(_ui.css_label(C.FORM_HELP_COLOR, "", C.FORM_HELP_SIZE))
                 fl.addWidget(hint)
 
             if section.repeatable:
@@ -152,8 +172,8 @@ class FormWidget(QWidget):
                 add_btn.setStyleSheet(f"""
                     QPushButton {{
                         background: {C.BG_BASE}; color: {C.NEON_CYAN};
-                        border: 1px solid {C.BORDER_NRM}; border-radius: 3px;
-                        padding: 4px 8px; font: 11px {C.FONT_UI_FAMILY};
+                        border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px;
+                        padding: 6px 12px; font: {C.FORM_LABEL_SIZE}px {C.FONT_UI_FAMILY};
                     }}
                     QPushButton:hover {{ border: 1px solid {C.NEON_CYAN}; }}
                 """)
@@ -162,12 +182,16 @@ class FormWidget(QWidget):
             else:
                 grid = QGridLayout()
                 grid.setContentsMargins(0, 0, 0, 0)
+                grid.setHorizontalSpacing(14)
+                grid.setVerticalSpacing(C.FORM_FIELD_SPACING)
                 boxes = self._add_fields(grid, section.fields)
                 fl.addLayout(grid)
                 self._single[section.key] = {
                     f.key: box for f, box in zip(section.fields, boxes)
                 }
             outer.addWidget(frame)
+            if idx < len(self._spec.sections) - 1:
+                outer.addSpacing(C.FORM_SECTION_GAP)
 
         # Avisos condicionais — um rótulo por aviso (fora do laço de
         # seções, para não duplicar nem dessincronizar os avisos).
@@ -191,7 +215,12 @@ class FormWidget(QWidget):
             row = idx // 2
             col = (idx % 2) * 2
             label = QLabel(f"{field.label}:", grid.parentWidget())
-            label.setStyleSheet(_ui.css_label(C.FG_DIM, C.BG_INPUT, 11))
+            label.setStyleSheet(
+                _ui.css_label(
+                    C.FG_DIM, C.BG_INPUT, C.FORM_LABEL_SIZE,
+                    bold=(C.FORM_LABEL_WEIGHT >= 600),
+                )
+            )
             box.label = label
             grid.addWidget(label, row, col)
             grid.addWidget(box.widget, row, col + 1)

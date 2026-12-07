@@ -34,13 +34,13 @@ from huawei_manager.services.traffic_policy import (
     render_chain,
 )
 
-# ── Helpers de estilo (mesmo padrão de device_dialog.py) ───────────────
+# ── Helpers de estilo (padronizados com tokens de formulário) ────────────
 
 
 def _style_label(text: str, fixed_width: int = 130) -> QLabel:
     lbl = QLabel(text)
     lbl.setStyleSheet(
-        f"color: {C.FG_DIM}; font: 11px {C.FONT_UI_FAMILY}; "
+        f"color: {C.FG_DIM}; font: {C.FORM_LABEL_SIZE}px {C.FONT_UI_FAMILY}; "
         f"min-width: {fixed_width}px;"
     )
     lbl.setFixedWidth(fixed_width)
@@ -50,51 +50,65 @@ def _style_label(text: str, fixed_width: int = 130) -> QLabel:
 def _style_input(placeholder: str = "") -> QLineEdit:
     entry = QLineEdit()
     entry.setPlaceholderText(placeholder)
+    entry.setMinimumHeight(C.FORM_INPUT_HEIGHT)
     entry.setStyleSheet(
-        f"background: {C.BG_INPUT}; color: {C.NEON_CYAN}; "
-        f"border: 1px solid {C.BORDER_NRM}; border-radius: 3px; "
-        f"padding: 4px 8px; font: 12px {C.FONT_UI_FAMILY};"
+        f"QLineEdit {{"
+        f"background: {C.BG_INPUT}; color: {C.FG_MAIN}; "
+        f"border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"padding: {C.FORM_INPUT_PADDING}; font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};"
+        f"}}"
+        f"QLineEdit:focus {{ border: 1px solid {C.FORM_FOCUS_BORDER}; "
+        f"background-color: {C.FORM_FOCUS_BG}; }}"
     )
     return entry
 
 
 def _style_combo() -> QComboBox:
     cb = QComboBox()
+    cb.setMinimumHeight(C.FORM_INPUT_HEIGHT)
     cb.setStyleSheet(
-        f"QComboBox {{ background: {C.BG_INPUT}; color: {C.NEON_CYAN}; "
-        f"border: 1px solid {C.BORDER_NRM}; border-radius: 3px; "
-        f"padding: 4px 8px; font: 12px {C.FONT_UI_FAMILY}; }}"
-        f"QComboBox::drop-down {{ border: none; }}"
-        f"QComboBox QAbstractItemView {{ background: {C.BG_INPUT}; "
-        f"color: {C.NEON_CYAN}; "
-        f"selection-background-color: {C.NEON_PURP}; }}"
+        f"QComboBox {{ background: {C.BG_INPUT}; color: {C.FG_MAIN}; "
+        f"border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"padding: {C.FORM_INPUT_PADDING}; font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY}; }}"
+        f"QComboBox:focus {{ border: 1px solid {C.FORM_FOCUS_BORDER}; }}"
+        f"QComboBox::drop-down {{ border: none; border-left: 1px solid {C.BORDER_SOFT}; width: 22px; }}"
+        f"QComboBox QAbstractItemView {{ background: {C.BG_CARD}; color: {C.FG_MAIN}; "
+        f"border: 1px solid {C.BORDER_STRONG}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"selection-background-color: {C.rgba(C.NEON_CYAN, 0.16)}; selection-color: {C.NEON_CYAN}; }}"
     )
     return cb
 
 
 def _mark_invalid(entry: QLineEdit) -> None:
     entry.setStyleSheet(
-        f"background: {C.BG_INPUT}; color: {C.NEON_RED}; "
-        f"border: 1px solid {C.NEON_RED}; border-radius: 3px; "
-        f"padding: 4px 8px; font: 12px {C.FONT_UI_FAMILY};"
+        f"QLineEdit {{"
+        f"background: {C.BG_INPUT}; color: {C.FORM_ERROR_COLOR}; "
+        f"border: 1px solid {C.FORM_ERROR_BORDER}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"padding: {C.FORM_INPUT_PADDING}; font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};"
+        f"}}"
     )
     entry.setFocus()
 
 
 def _clear_invalid(entry: QLineEdit) -> None:
     entry.setStyleSheet(
-        f"background: {C.BG_INPUT}; color: {C.NEON_CYAN}; "
-        f"border: 1px solid {C.BORDER_NRM}; border-radius: 3px; "
-        f"padding: 4px 8px; font: 12px {C.FONT_UI_FAMILY};"
+        f"QLineEdit {{"
+        f"background: {C.BG_INPUT}; color: {C.FG_MAIN}; "
+        f"border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"padding: {C.FORM_INPUT_PADDING}; font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};"
+        f"}}"
+        f"QLineEdit:focus {{ border: 1px solid {C.FORM_FOCUS_BORDER}; "
+        f"background-color: {C.FORM_FOCUS_BG}; }}"
     )
 
 
 def _button(text: str, color: str) -> QPushButton:
     btn = QPushButton(text)
     btn.setStyleSheet(
-        f"background: transparent; color: {color}; border: 1px solid {color}; "
-        f"border-radius: 3px; padding: 6px 14px; "
-        f"font: 12px {C.FONT_UI_FAMILY};"
+        f"QPushButton {{ background: transparent; color: {color}; border: 1px solid {color}; "
+        f"border-radius: {C.FORM_BORDER_RADIUS}px; padding: 6px 14px; "
+        f"font: {C.FORM_BTN_FONT_SIZE}px {C.FONT_UI_FAMILY}; }}"
+        f"QPushButton:hover {{ border-color: {C.BORDER_STRONG}; }}"
     )
     return btn
 
@@ -105,9 +119,9 @@ def _read_only_block(text: str, height: int = 160) -> QPlainTextEdit:
     box.setMaximumHeight(height)
     box.setPlainText(text)
     box.setStyleSheet(
-        f"background: {C.BG_BASE}; color: {C.FG_CODE}; "
-        f"border: 1px solid {C.BORDER_NRM}; border-radius: 3px; "
-        f"font-family: {C.FONT_LARGE[0]}; font-size: 11px;"
+        f"QPlainTextEdit {{ background: {C.BG_CODE}; color: {C.FG_CODE}; "
+        f"border: 1px solid {C.BORDER_NRM}; border-radius: {C.FORM_BORDER_RADIUS}px; "
+        f"font-family: {C.FONT_LARGE[0]}; font-size: {C.FORM_PREVIEW_FONT}px; }}"
     )
     return box
 
@@ -117,24 +131,24 @@ def _param_grid(rows: list[tuple[str, str]]) -> QFrame:
     frame = QFrame()
     frame.setStyleSheet(
         f"background: {C.BG_INPUT}; border: 1px solid {C.BORDER_NRM}; "
-        "border-radius: 4px;"
+        f"border-radius: {C.FORM_BORDER_RADIUS}px;"
     )
     lay = QVBoxLayout(frame)
-    lay.setContentsMargins(10, 8, 10, 8)
-    lay.setSpacing(3)
+    lay.setContentsMargins(12, 10, 12, 10)
+    lay.setSpacing(4)
     for label, value in rows:
         row = QWidget(frame)
         row_l = QHBoxLayout(row)
         row_l.setContentsMargins(0, 0, 0, 0)
         key = QLabel(label, row)
         key.setStyleSheet(
-            f"color: {C.FG_DIM}; font: 11px {C.FONT_UI_FAMILY}; "
+            f"color: {C.FG_DIM}; font: {C.FORM_LABEL_SIZE}px {C.FONT_UI_FAMILY}; "
             "min-width: 150px;"
         )
         key.setFixedWidth(150)
         val = QLabel(value or "—", row)
         val.setStyleSheet(
-            f"color: {C.NEON_CYAN}; font: 11px {C.FONT_UI_FAMILY};"
+            f"color: {C.NEON_CYAN}; font: {C.FORM_INPUT_SIZE}px {C.FONT_UI_FAMILY};"
         )
         val.setWordWrap(True)
         row_l.addWidget(key)

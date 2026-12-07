@@ -22,28 +22,28 @@ def neon_entry(
     entry.setMinimumWidth(width * 8)
     entry.setMaximumWidth(width * 14)
     entry.setPlaceholderText("")
-    entry.setMinimumHeight(_C.FIELD_MIN_HEIGHT)
+    entry.setMinimumHeight(_C.FORM_INPUT_HEIGHT)
     entry.setStyleSheet(f"""
         QLineEdit {{
             background-color: {_C.BG_INPUT};
             color: {_C.FG_MAIN};
             border: 1px solid {_C.BORDER_NRM};
-            border-radius: 6px;
-            padding: 0px 11px;
+            border-radius: {_C.FORM_BORDER_RADIUS}px;
+            padding: {_C.FORM_INPUT_PADDING};
             selection-background-color: {_C.NEON_CYAN};
             selection-color: {_C.BG_BASE};
-            font: {_css_font(_C.FONT_UI_MEDIUM)};
+            font: {_css_font((_C.FONT_UI_FAMILY, _C.FORM_INPUT_SIZE, _C.FALLBACK_UI))};
         }}
         QLineEdit:hover {{
             border-color: {_C.BORDER_STRONG};
         }}
         QLineEdit:focus {{
-            border: 1px solid {_C.NEON_CYAN};
-            background-color: {_C.BG_SURFACE_2};
+            border: 1px solid {_C.FORM_FOCUS_BORDER};
+            background-color: {_C.FORM_FOCUS_BG};
         }}
         QLineEdit:disabled {{
-            background-color: {_C.BG_SURFACE_2};
-            color: {_C.FG_FAINT};
+            background-color: {_C.FORM_DISABLED_BG};
+            color: {_C.FORM_DISABLED_COLOR};
             border: 1px solid {_C.BORDER_SOFT};
         }}
     """)
@@ -70,14 +70,14 @@ def _code_style(line_wrap: bool = True) -> str:
             background-color: {_C.BG_CODE};
             color: {_C.FG_CODE};
             border: 1px solid {_C.BORDER_NRM};
-            border-radius: 8px;
-            padding: 12px 14px;
+            border-radius: {_C.FORM_BORDER_RADIUS}px;
+            padding: 10px 12px;
             selection-background-color: {_C.NEON_CYAN};
             selection-color: {_C.BG_BASE};
             font: {size}px '{family}';
         }}
         QTextEdit:focus {{
-            border-color: {_C.rgba(_C.NEON_CYAN, 0.34)};
+            border-color: {_C.FORM_FOCUS_BORDER};
         }}
         QTextEdit:read-only {{
             color: {_C.FG_CODE};

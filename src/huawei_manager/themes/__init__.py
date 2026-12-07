@@ -58,6 +58,16 @@ _DARK_TOKENS: dict[str, str] = {
     "green": C.NEON_GREEN,
     "green_soft": C.rgba(C.NEON_GREEN, 0.10),
     "green_border": C.rgba(C.NEON_GREEN, 0.30),
+    # Cores de foco de alto contraste para tema escuro
+    "focus_border": C.NEON_CYAN_STRONG,
+    "focus_glow": C.rgba(C.NEON_CYAN, 0.25),
+    "error_border": C.NEON_RED,
+    "error_glow": C.rgba(C.NEON_RED, 0.20),
+    "success_border": C.NEON_GREEN,
+    "success_glow": C.rgba(C.NEON_GREEN, 0.15),
+    "disabled_bg": C.BG_SURFACE_2,
+    "disabled_text": C.FG_FAINT,
+    "placeholder": C.FG_DIM,
 }
 
 _LIGHT_TOKENS: dict[str, str] = {
@@ -101,6 +111,16 @@ _LIGHT_TOKENS: dict[str, str] = {
     "green": C.NEON_GREEN_L,
     "green_soft": C.rgba(C.NEON_GREEN_L, 0.08),
     "green_border": C.rgba(C.NEON_GREEN_L, 0.26),
+    # Cores de foco de alto contraste para tema claro
+    "focus_border": C.NEON_CYAN_STRONG_L,
+    "focus_glow": C.rgba(C.NEON_CYAN_L, 0.20),
+    "error_border": C.NEON_RED_L,
+    "error_glow": C.rgba(C.NEON_RED_L, 0.15),
+    "success_border": C.NEON_GREEN_L,
+    "success_glow": C.rgba(C.NEON_GREEN_L, 0.10),
+    "disabled_bg": C.BG_SURFACE_2_L,
+    "disabled_text": C.FG_FAINT_L,
+    "placeholder": C.FG_DIM_L,
 }
 
 _HUAWEI_TOKENS: dict[str, str] = {
