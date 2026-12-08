@@ -2,6 +2,8 @@
 vault.py — Bridge de compatibilidade.
 Importa de huawei_manager.vault_backends para manter compatibilidade.
 """
+from __future__ import annotations
+
 from huawei_manager.vault_backends import (
     AWSBackend,
     CryptoEnvBackend,

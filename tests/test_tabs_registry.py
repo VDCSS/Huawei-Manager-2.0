@@ -14,7 +14,7 @@ from huawei_manager.widgets.command_palette import Command, CommandRegistry
 
 _EXPECTED_KEYS = [
     "home", "topology", "config", "basic-config", "route", "arp",
-    "info", "cmd", "backup", "services", "manutencao",
+    "info", "cmd", "backup", "services", "gerencia",
 ]
 _EXPECTED_GROUPS = [
     "DASHBOARD",
@@ -67,13 +67,13 @@ class TestTabByKey:
 class TestVisibleTabs:
     def test_all_visible_when_everyone_can(self) -> None:
         tabs = build_registry()
-        # basic-config é admin-only e manutencao (Gerência) é tecnico+:
+        # basic-config é admin-only e gerencia (Gerência) é tecnico+:
         assert len(visible_tabs(tabs, "user")) == 9
         assert len(visible_tabs(tabs, "tecnico")) == 10
         assert len(visible_tabs(tabs, "admin")) == 11
 
-    def test_manutencao_is_tecnico_and_label_gerencia(self) -> None:
-        td = tab_by_key(build_registry(), "manutencao")
+    def test_gerencia_is_tecnico_and_label_gerencia(self) -> None:
+        td = tab_by_key(build_registry(), "gerencia")
         assert td is not None
         assert td.label == "Gerência"
         assert td.min_role == "tecnico"

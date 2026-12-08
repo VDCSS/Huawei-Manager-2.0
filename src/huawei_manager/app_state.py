@@ -97,8 +97,16 @@ class AppStateMixin:
     def _on_watcher_update(self: AppCoreProtocol,
                            results: Sequence[AgentResult]) -> None:
         self._watcher_results = tuple(results)  # snapshot (R18) — cópia imutável
-        self._dispatch(self._rebuild_manutencao_if_active)
+        self._dispatch(self._update_gerencia_if_active)
 
-    def _rebuild_manutencao_if_active(self: AppCoreProtocol) -> None:
-        if self._current_page == "manutencao":
-            self._rebuild_page("manutencao")
+    def _update_gerencia_if_active(self: AppCoreProtocol) -> None:
+        if self._current_page != "gerencia":
+            return
+        from huawei_manager.tabs import tab_by_key
+
+        td = tab_by_key(self._tabs, "gerencia")
+        module = getattr(td.module, "update_results", None) if td is not None else None
+        if callable(module):
+            module(self._watcher_results or ())
+        else:
+            self._rebuild_page("gerencia")

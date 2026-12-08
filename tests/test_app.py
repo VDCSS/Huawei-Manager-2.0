@@ -193,7 +193,7 @@ class TestRbacVisibility:
         buttons = {td.key: MagicMock() for td in app._tabs}
         app._nav_buttons = buttons
         AppCore._apply_nav_visibility(app)
-        buttons["manutencao"].setVisible.assert_called_once_with(False)
+        buttons["gerencia"].setVisible.assert_called_once_with(False)
         buttons["basic-config"].setVisible.assert_called_once_with(False)
         buttons["home"].setVisible.assert_called_once_with(True)
 
@@ -203,14 +203,14 @@ class TestRbacVisibility:
         app._access_level = "tecnico"
         app._nav_buttons = {td.key: MagicMock() for td in app._tabs}
         AppCore._apply_nav_visibility(app)
-        app._nav_buttons["manutencao"].setVisible.assert_called_once_with(True)
+        app._nav_buttons["gerencia"].setVisible.assert_called_once_with(True)
         app._nav_buttons["basic-config"].setVisible.assert_called_once_with(False)
 
     def test_show_page_blocks_restricted_tab(self):
         from huawei_manager.app import AppCore
         app = _make_app()
         app._access_level = "user"
-        AppCore._show_page(app, "manutencao")
+        AppCore._show_page(app, "gerencia")
         assert app._current_page == "home"
         app._page_builders["cmd"].assert_not_called()
 

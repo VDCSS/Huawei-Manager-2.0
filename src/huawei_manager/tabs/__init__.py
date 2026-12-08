@@ -1,6 +1,6 @@
 """Registry único de abas — fonte da sidebar e do RBAC.
 
-As 10 abas são módulos reais ``tabs/<aba>/`` construídos pelo
+As 11 abas são módulos reais ``tabs/<aba>/`` construídos pelo
 ``module_factory`` de cada :class:`_TabMeta` (Fase 2 completa). Adicionar
 aba = criar o pacote + uma entrada aqui (ver README).
 
@@ -89,10 +89,10 @@ def _services_module() -> TabModule:
     return ServicesTab()
 
 
-def _manutencao_module() -> TabModule:
-    """Módulo real da Manutenção (Fase 1) — import lazy evita ciclo."""
-    from huawei_manager.tabs.manutencao import ManutencaoTab
-    return ManutencaoTab()
+def _gerencia_module() -> TabModule:
+    """Módulo real da aba Gerência (Fase 1) — import lazy evita ciclo."""
+    from huawei_manager.tabs.gerencia import GerenciaTab
+    return GerenciaTab()
 
 
 def _topology_module() -> TabModule:
@@ -126,9 +126,9 @@ _TAB_META: tuple[_TabMeta, ...] = (
              "Gerenciar backups de configuração", "Ctrl+8", module_factory=_backup_module),
     _TabMeta("services", "Serviços", "i-gauge", C.NEON_PURP, "FERRAMENTAS",
              "Gerenciar serviços do roteador", "Ctrl+0", module_factory=_services_module),
-    _TabMeta("manutencao", "Gerência", "i-wrench", C.NEON_MAG, "ADMINISTRAÇÃO",
+    _TabMeta("gerencia", "Gerência", "i-wrench", C.NEON_MAG, "ADMINISTRAÇÃO",
              "Ferramentas de manutenção e gestão de usuários", "Ctrl+9",
-             module_factory=_manutencao_module, min_role="tecnico"),
+             module_factory=_gerencia_module, min_role="tecnico"),
 )
 
 

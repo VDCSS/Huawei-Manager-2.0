@@ -52,7 +52,6 @@ FONT_MONO_FAMILY       = _FONT_MONO_FAMILY
 # Escala efetiva do MVP (bloco “Proporções gerais” do style.css):
 # .btn/.nav__item/.field 13.5 px, h1 34 px, eyebrow 11, subtítulo 14.
 FONT_UI_MEDIUM        = (_FONT_UI_FAMILY, 13.5, _FALLBACK_UI)         # sidebar, botões, inputs
-FONT_UI_MEDIUM_B      = (_FONT_UI_FAMILY, 13.5, "bold", _FALLBACK_UI)
 FONT_UI_TITLE         = (_FONT_UI_TITLE_FAMILY, 34, _FALLBACK_UI)     # títulos de página/seção
 
 # Escala de fontes da UI (px) — espelha o MVP final
@@ -71,7 +70,6 @@ NAV_ITEM_HEIGHT     = 40    # .nav__item min-height
 NAV_ICON_SIZE       = 19    # .nav__icon
 NAV_ITEM_RADIUS     = 6     # .nav__item border-radius (radius-sm)
 NAV_ACCENT_BAR_W    = 3     # .nav__item::before width
-NAV_BADGE_FONT_SIZE = 9.5   # .nav__badge
 BTN_MIN_HEIGHT      = 38    # .btn min-height
 BTN_FONT_SIZE       = 13.5  # .btn font-size
 FIELD_MIN_HEIGHT    = 42    # .field input min-height
@@ -196,7 +194,6 @@ FG_FAINT_H       = "#7c7c7c"
 FG_CODE_H        = "#ececec"
 
 # O vermelho Huawei assume o papel de acento principal
-HUAWEI_RED         = "#c8102e"
 NEON_CYAN_H        = "#c8102e"
 NEON_CYAN_STRONG_H = "#a50d25"
 NEON_MAG_H         = "#be185d"

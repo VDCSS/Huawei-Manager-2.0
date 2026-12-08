@@ -126,7 +126,7 @@ class StabilityTracker:
             }
 
     def _is_stable_locked(self, hist: list[str]) -> bool:
-        # Janela cheia E todos iguais → estável (TODO 2)
+        # Janela cheia e todos iguais → estável.
         return len(hist) == self._history_size and len(set(hist)) == 1
 
 

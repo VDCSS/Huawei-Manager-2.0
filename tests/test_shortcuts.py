@@ -12,7 +12,7 @@ from huawei_manager.app_shortcuts import ShortcutsMixin
 
 PAGE_KEYS = [
     "home", "topology", "config", "route", "arp",
-    "info", "cmd", "backup", "manutencao", "services",
+    "info", "cmd", "backup", "gerencia", "services",
 ]
 
 
@@ -50,11 +50,11 @@ class TestPageShortcuts:
         sc.activated.emit()
         mixin._show_page.assert_called_once_with("services")
 
-    def test_ctrl9_maps_to_manutencao(self):
+    def test_ctrl9_maps_to_gerencia(self):
         mixin = _mixin()
         sc = _shortcut_for(mixin, "Ctrl+9")
         sc.activated.emit()
-        mixin._show_page.assert_called_once_with("manutencao")
+        mixin._show_page.assert_called_once_with("gerencia")
 
     def test_ctrl1_maps_to_home(self):
         mixin = _mixin()
@@ -73,7 +73,7 @@ class TestPageShortcuts:
 class TestRegistryShortcutCoherence:
     """O atalho exibido na palette (TabDef.shortcut) é o realmente registrado.
 
-    Regressão: services/manutencao estavam invertidos no registry
+    Regressão: services/gerencia estavam invertidos no registry
     (palette mostrava Ctrl+9 p/ Serviços enquanto o app registrava Ctrl+0)
     e basic-config anunciava Ctrl+Shift+3 sem QShortcut correspondente.
     """

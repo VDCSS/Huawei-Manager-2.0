@@ -1,6 +1,6 @@
-"""Testes do MaintenanceHandlers (tabs/manutencao/handlers.py).
+"""Testes do MaintenanceHandlers (tabs/gerencia/handlers.py).
 
-Cobrem o handler injetado da aba Gerência (manutencao, Fase 1): RBAC via
+Cobrem o handler injetado da aba Gerência (gerencia, Fase 1): RBAC via
 ctx.require_access, montagem dos comandos make/install.sh, streaming com
 cancelamento cooperativo/timeout e a publicação dos agentes no snapshot
 global (ctx.set_watcher_results). Sem Qt: estado e ctx são fakes.
@@ -14,9 +14,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from huawei_manager._config import PROJECT_ROOT
+from huawei_manager.agents import AgentFinding, AgentResult
+from huawei_manager.agents.baseline import save_baseline
 from huawei_manager.tabs._contract import TabContext
-from huawei_manager.tabs.manutencao.handlers import MaintenanceHandlers
-from huawei_manager.tabs.manutencao.state import ManutencaoState
+from huawei_manager.tabs.gerencia.handlers import MaintenanceHandlers
+from huawei_manager.tabs.gerencia.state import GerenciaState
 from tests.fixtures.tab_ctx import make_ctx
 
 
@@ -51,6 +53,9 @@ def _make_ctx(**overrides: Any) -> TabContext:
         spawn_cpu=lambda fn, *args: fn(*args),
         get_last_config_command=lambda: None,
         drv=lambda: MagicMock(),
+        watcher=MagicMock(is_active=False, is_scanning=False),
+        watcher_results=lambda: (),
+        set_watcher_results=MagicMock(),
     )
     defaults.update(overrides)
     return make_ctx(**defaults)
@@ -58,7 +63,7 @@ def _make_ctx(**overrides: Any) -> TabContext:
 
 def _make(**ctx_overrides: Any):
     """Monta (handlers, state, display, ctx) sem Qt."""
-    state = ManutencaoState()
+    state = GerenciaState()
     state.output = MagicMock()
     display = MagicMock()
     ctx = _make_ctx(**ctx_overrides)
@@ -121,6 +126,45 @@ class TestRunDevCmd:
             handlers.run_dev_cmd("test")
         assert any("Timeout (180s)" in t for t in _output_texts(state.output))
 
+    def test_cancel_during_stream_kills_process(self):
+        handlers, state, _display, _ctx = _make()
+        proc = _FakeProc(["linha\n"])
+        original_iter = proc.stdout
+
+        class _CancellingStdout:
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                line = next(original_iter)
+                if state.cancel_event is not None:
+                    state.cancel_event.set()
+                return line
+
+        proc.stdout = _CancellingStdout()
+        with patch("subprocess.Popen", return_value=proc):
+            handlers.spawn_stream(["make", "lint"], timeout_s=10, done_label="OK", cwd=".")
+
+        assert proc.killed is True
+        assert any("cancelado" in t for t in _output_texts(state.output))
+
+    def test_stale_stream_does_not_clear_new_cancel_event(self):
+        dispatched: list[Any] = []
+        handlers, state, _display, _ctx = _make(
+            dispatch=lambda fn: dispatched.append(fn),
+        )
+        proc = _FakeProc([])
+        with patch("subprocess.Popen", return_value=proc):
+            handlers.spawn_stream(["make", "lint"], timeout_s=10, done_label="OK", cwd=".")
+
+        # Simula início de um novo processo antes dos callbacks antigos rodarem
+        import threading
+        newer_event = threading.Event()
+        state.cancel_event = newer_event
+        for fn in dispatched:
+            fn()
+        assert state.cancel_event is newer_event
+
 
 class TestDevCommandMap:
     @pytest.mark.parametrize("target,expected", [
@@ -159,15 +203,56 @@ class TestRunSetup:
 
 
 class TestRunAgents:
-    def test_publishes_results_to_snapshot_and_display(self):
-        results = [MagicMock()]
-        handlers, _state, display, ctx = _make()
-        with patch("huawei_manager.agents.runner.run_all",
-                   return_value=results):
+    def test_publishes_results_to_snapshot_and_display(self, tmp_path, monkeypatch):
+        results = [AgentResult(name="structure", status="ok", summary="ok")]
+        handlers, state, display, ctx = _make()
+        baseline = tmp_path / "baseline.json"
+        monkeypatch.setenv("HUAWEI_AGENTS_BASELINE", str(baseline))
+        with patch("huawei_manager.agents.runner.run_all", return_value=results) as run_all:
             handlers.run_agents()
+        run_all.assert_called_once_with(profile="completo")
         ctx.set_watcher_results.assert_called_once()
-        assert ctx.set_watcher_results.call_args.args[0] is results
-        display.assert_called_once_with(results)
+        published = ctx.set_watcher_results.call_args.args[0]
+        assert len(published) == 1
+        assert published[0].name == "structure"
+        display.assert_called_once()
+        assert state.resolved_count == 0
+        assert baseline.exists()
+
+    def test_uses_selected_profile(self, tmp_path, monkeypatch):
+        results = [AgentResult(name="structure", status="ok", summary="ok")]
+        handlers, state, _display, _ctx = _make()
+        state.active_profile = "rapido"
+        baseline = tmp_path / "baseline.json"
+        monkeypatch.setenv("HUAWEI_AGENTS_BASELINE", str(baseline))
+        with patch("huawei_manager.agents.runner.run_all", return_value=results) as run_all:
+            handlers.run_agents()
+        run_all.assert_called_once_with(profile="rapido")
+
+    def test_marks_new_and_resolved_against_existing_baseline(self, tmp_path, monkeypatch):
+        old_f = AgentFinding(path="src/old.py", message="old", agent="structure", rule_id="R1")
+        new_f = AgentFinding(path="src/new.py", message="new", agent="structure", rule_id="R2")
+        baseline = tmp_path / "baseline.json"
+        monkeypatch.setenv("HUAWEI_AGENTS_BASELINE", str(baseline))
+        save_baseline([AgentResult(name="structure", status="ok", summary="ok", findings=[old_f])], path=baseline)
+
+        handlers, state, display, _ctx = _make()
+        current = [AgentResult(name="structure", status="ok", summary="ok", findings=[new_f])]
+        with patch("huawei_manager.agents.runner.run_all", return_value=current):
+            handlers.run_agents()
+
+        assert state.resolved_count == 1
+        shown = display.call_args.args[0]
+        assert shown[0].findings[0].is_new is True
+
+    def test_blocks_while_watcher_scanning(self):
+        spawn = MagicMock()
+        handlers, state, _display, _ctx = _make(
+            spawn_cpu=spawn,
+            watcher=MagicMock(is_active=True, is_scanning=True))
+        handlers.run_agents()
+        spawn.assert_not_called()
+        assert any("andamento" in t for t in _output_texts(state.output))
 
     def test_failure_is_reported_to_output(self):
         handlers, state, _display, _ctx = _make()

@@ -190,7 +190,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         def _on_watcher_update(
             self: AppCoreProtocol, results: Sequence[AgentResult]
         ) -> None: ...
-        def _rebuild_manutencao_if_active(self: AppCoreProtocol) -> None: ...
+        def _update_gerencia_if_active(self: AppCoreProtocol) -> None: ...
         def _setup_bindings(self: AppCoreProtocol) -> None: ...
 
         def _zoom_step_plus(self: AppCoreProtocol) -> None: ...
@@ -374,7 +374,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._current_page: str | None = None
         self._PAGE_KEYS = [
             "home", "topology", "config", "route", "arp",
-            "info", "cmd", "backup", "manutencao", "services",
+            "info", "cmd", "backup", "gerencia", "services",
         ]
 
         self._clock_timer = QTimer(self)
@@ -1663,13 +1663,6 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         theme_btn.setText(text)
         theme_btn.setToolTip(tip)
         theme_btn.setIcon(svg_icon(icon_id, C.NEON_PURP, 16))
-
-    def _toggle_maximize(self) -> None:
-        """Alterna a janela entre maximizada e tamanho padrão."""
-        if self.isMaximized():
-            self.showNormal()
-        else:
-            self.showMaximized()
 
     def show_drawer(
         self,

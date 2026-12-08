@@ -74,7 +74,7 @@ class TestShortcutGuards:
         # Atributos necessários
         mixin._auth_overlay = None
         mixin._current_page = "cmd"
-        mixin._PAGE_KEYS = ["home", "topology", "config", "route", "arp", "info", "cmd", "backup", "manutencao", "services"]
+        mixin._PAGE_KEYS = ["home", "topology", "config", "route", "arp", "info", "cmd", "backup", "gerencia", "services"]
         mixin._run = MagicMock()
         mixin._run_cmd_safe = MagicMock()
         mixin._run_config_safe = MagicMock()

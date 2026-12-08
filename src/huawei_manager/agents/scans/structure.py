@@ -5,61 +5,71 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from huawei_manager.agents import AgentItem, AgentResult
+from huawei_manager.agents import AgentFinding, AgentResult
 
 log = logging.getLogger("huawei.agents.structure")
 
-REQUIRED_DIRS = [
+REQUIRED_DIRS: tuple[str, ...] = (
     "src/huawei_manager",
     "src/huawei_manager/data",
+    "src/huawei_manager/tabs",
+    "src/huawei_manager/tabs/gerencia",
     "tests",
+    "tests/tabs",
     "share/icons",
     "share/shell",
     "share/shell/completion",
     "setup",
-]
+)
 
-REQUIRED_FILES = [
+REQUIRED_FILES: tuple[str, ...] = (
     "src/huawei_manager/__init__.py",
     "src/huawei_manager/app.py",
-    "src/huawei_manager/tabs/__init__.py",       # package, not single file
-    "src/huawei_manager/handlers/__init__.py",    # package, not single file
+    "src/huawei_manager/tabs/__init__.py",
+    "src/huawei_manager/tabs/_contract.py",
+    "src/huawei_manager/tabs/_ui.py",
+    "src/huawei_manager/tabs/gerencia/page.py",
+    "src/huawei_manager/handlers/__init__.py",
     "src/huawei_manager/session.py",
     "src/huawei_manager/topology.py",
     "src/huawei_manager/vault.py",
-    "src/huawei_manager/services/__init__.py",    # package, not single file
+    "src/huawei_manager/services/__init__.py",
     "src/huawei_manager/utils.py",
     "src/huawei_manager/audit_log.py",
     "src/huawei_manager/constants.py",
-    "src/huawei_manager/widgets/__init__.py",     # package, not single file
+    "src/huawei_manager/widgets/__init__.py",
     "src/huawei_manager/_config.py",
     "pyproject.toml",
     "Makefile",
     "setup/install.sh",
-]
+    "README.md",
+    "AGENTS.md",
+)
+
+
+def _finding(path: str, message: str, suggestion: str) -> AgentFinding:
+    return AgentFinding(
+        path=path,
+        message=message,
+        severity="error",
+        rule_id="STR001",
+        category="estrutura",
+        suggestion=suggestion,
+    )
 
 
 def scan(root: Path) -> AgentResult:
-    items: list[AgentItem] = []
+    """Valida diretórios e arquivos obrigatórios do projeto."""
+    findings: list[AgentFinding] = []
+
     for d in REQUIRED_DIRS:
-        p = root / d
-        if not p.is_dir():
-            items.append(AgentItem(
-                severity="error", file=d,
-                message=f"Diretório obrigatório ausente: {d}",
-                suggestion="Crie o diretório",
-            ))
+        if not (root / d).is_dir():
+            findings.append(_finding(d, f"Diretório obrigatório ausente: {d}", "Crie o diretório"))
+
     for f in REQUIRED_FILES:
-        p = root / f
-        if not p.is_file():
-            items.append(AgentItem(
-                severity="error", file=f,
-                message=f"Arquivo obrigatório ausente: {f}",
-                suggestion="Verifique se o arquivo existe",
-            ))
-    status = "ok"
-    if items:
-        status = "error" if any(i.severity == "error" for i in items) else "warning"
-    n = len(items)
+        if not (root / f).is_file():
+            findings.append(_finding(f, f"Arquivo obrigatório ausente: {f}", "Verifique se o arquivo existe"))
+
+    n = len(findings)
     summary = f"{n} problema(s) de estrutura" if n else "Estrutura OK"
-    return AgentResult(name="structure", status=status, summary=summary, items=items)
+    return AgentResult(name="structure", status="ok", summary=summary, findings=findings)

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 from huawei_manager.device_models import Device
 from huawei_manager.handlers.devices import DevicesMixin
 from huawei_manager.tabs._contract import TabContext
-from huawei_manager.tabs.manutencao.page import ManutencaoTab
+from huawei_manager.tabs.gerencia.page import GerenciaTab
 
 
 class _FakeWatcher:
@@ -40,7 +40,7 @@ def _app():
     yield app
 
 
-def _make_manut_tab(watcher_active: bool = False) -> ManutencaoTab:
+def _make_manut_tab(watcher_active: bool = False) -> GerenciaTab:
     """Aba real (build com widgets) sobre ctx fake — sem App."""
     watcher = _FakeWatcher()
     if watcher_active:
@@ -81,7 +81,7 @@ def _make_manut_tab(watcher_active: bool = False) -> ManutencaoTab:
         on_device_selected=MagicMock(),
         clear_device_target=MagicMock(),
     )
-    tab = ManutencaoTab()
+    tab = GerenciaTab()
     tab._page = tab.build(ctx)  # mantém o QWidget vivo (sem pai Qt)
     return tab
 

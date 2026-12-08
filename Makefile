@@ -1,5 +1,5 @@
 .PHONY: install install-prod fonts install-fonts run test lint typecheck coverage ci \
-        clean clean-all uninstall reinstall reinstall-prod help
+        scan scan-fast clean clean-all uninstall reinstall reinstall-prod help
 
 VENV      = .venv
 PY        = $(VENV)/bin/python3
@@ -81,6 +81,12 @@ coverage:
 	$(PY) -m pytest --cov=src/huawei_manager --cov-report=term-missing --cov-fail-under=70
 
 ci: lint coverage typecheck
+
+scan:
+	$(PY) -m huawei_manager.agents scan --profile completo --save-baseline
+
+scan-fast:
+	$(PY) -m huawei_manager.agents scan --profile rapido --save-baseline
 
 # ── Limpeza ─────────────────────────────────────────────────────────
 # clean remove APENAS caches e artefatos de cobertura.

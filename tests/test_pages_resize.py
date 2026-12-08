@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from huawei_manager.tabs._contract import TabContext
-from huawei_manager.tabs.manutencao.page import ManutencaoTab
+from huawei_manager.tabs.gerencia.page import GerenciaTab
 from huawei_manager.widgets.neon_button import ActionButton
 
 
@@ -147,7 +147,7 @@ class TestServicesPageResize:
         assert left.maximumWidth() == 340
 
 
-class TestManutencaoPageGrid:
+class TestGerenciaPageGrid:
     def _build_manut(self) -> QWidget:
         """Aba real (módulo TabModule) — ctx fake, sem App."""
         ctx = TabContext(
@@ -186,7 +186,7 @@ class TestManutencaoPageGrid:
             on_device_selected=MagicMock(),
             clear_device_target=MagicMock(),
         )
-        return ManutencaoTab().build(ctx)
+        return GerenciaTab().build(ctx)
 
     def _show(self, page: QWidget) -> None:
         # Paridade com o efeito final do _show_page legado: 800×600.

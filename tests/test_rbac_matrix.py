@@ -1,7 +1,7 @@
 """Matriz RBAC 3×4 — papel × ação (plano W3, Passo 3.4).
 
 Cobre a hierarquia corrigida (user < tecnico < admin) sobre acoes
-criticas: Manutencao, CRUD de VNF, delecao de VNF e Services validado.
+criticas: Gerencia, CRUD de VNF, delecao de VNF e Services validado.
 Services destrutivo/fora-template e bloqueado pela allowlist/deny-list
 da W2 — inclusive para admin (defesa em profundidade).
 """
@@ -58,7 +58,7 @@ def _validate(svc: ServiceDef, cmds: list[str]) -> bool:
 
 
 MATRIX = [
-    ("manutencao", ALLOWED),
+    ("gerencia", ALLOWED),
     ("vnf-crud", ALLOWED),
     ("vnf-delete", ALLOWED),
     ("services-valid", ALLOWED),

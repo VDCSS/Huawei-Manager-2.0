@@ -110,7 +110,7 @@ class TabModule(Protocol):
 class TabDef:
     """Entrada do registry — fonte única de sidebar, builders e RBAC."""
 
-    key: str                       # "manutencao" — identifica em _show_page/palette
+    key: str                       # "gerencia" — identifica em _show_page/palette
     label: str                     # rótulo da sidebar
     icon: str                      # caractere do ícone
     color: str                     # cor neon do botão

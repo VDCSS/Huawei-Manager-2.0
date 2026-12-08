@@ -10,6 +10,8 @@ MVP usa gradiente + barra de acento desenhados em CSS (``::before``), o item
 ``cyan-soft → transparent`` no estado ativo, barra de 3 px na borda
 esquerda, ícone SVG de 19 px na cor do grupo e badge opcional à direita.
 """
+from __future__ import annotations
+
 from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt

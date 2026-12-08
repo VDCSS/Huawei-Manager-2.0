@@ -126,16 +126,16 @@ class TestShowAuthDialog:
 class TestRebuildForAccessChange:
     """Troca de nível de acesso reconstrói a página ATUAL (não só topology).
 
-    Regressão: login com a aba Gerência (manutencao) aberta deixava a
+    Regressão: login com a aba Gerência (gerencia) aberta deixava a
     página presa em "Acesso Restrito" (o botão de auth passava a perguntar
     sair da sessão).
     """
 
-    def test_current_manutencao_rebuilt_then_topology(self):
-        mixin = _make_mixin(_current_page="manutencao")
+    def test_current_gerencia_rebuilt_then_topology(self):
+        mixin = _make_mixin(_current_page="gerencia")
         mixin._rebuild_for_access_change()
         assert mixin._rebuild_page.call_args_list == [
-            call("manutencao"),
+            call("gerencia"),
             call("topology"),
         ]
 
@@ -150,10 +150,10 @@ class TestRebuildForAccessChange:
         mixin._rebuild_page.assert_called_once_with("topology")
 
     def test_login_rebuilds_current_page(self):
-        """Login com a Gerência (manutencao) ativa reconstrói a própria aba."""
+        """Login com a Gerência (gerencia) ativa reconstrói a própria aba."""
         if QApplication.instance() is None:
             QApplication([])
-        mixin = _make_mixin(_current_page="manutencao", content=QWidget())
+        mixin = _make_mixin(_current_page="gerencia", content=QWidget())
         mixin._show_auth_dialog()
         overlay = mixin._auth_overlay
         assert overlay is not None
@@ -162,13 +162,13 @@ class TestRebuildForAccessChange:
 
         assert mixin._access_level == "tecnico"
         assert mixin._rebuild_page.call_args_list == [
-            call("manutencao"),
+            call("gerencia"),
             call("topology"),
         ]
         mixin._watcher.start.assert_called_once()
 
     def test_logout_rebuilds_current_page(self):
-        mixin = _make_mixin(_access_level="admin", _current_page="manutencao")
+        mixin = _make_mixin(_access_level="admin", _current_page="gerencia")
         with (
             patch("huawei_manager.handlers.auth.log"),
             patch(
@@ -179,7 +179,7 @@ class TestRebuildForAccessChange:
             mixin._show_auth_dialog()
         assert mixin._access_level == "user"
         assert mixin._rebuild_page.call_args_list == [
-            call("manutencao"),
+            call("gerencia"),
             call("topology"),
         ]
 

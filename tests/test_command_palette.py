@@ -163,7 +163,7 @@ class TestCreateDefaultCommands:
         mock_app._tabs = build_registry()
         cmds = create_default_commands(mock_app)
         nav_ids = {c.id for c in cmds if c.category == "Navegação"}
-        assert "nav:manutencao" not in nav_ids
+        assert "nav:gerencia" not in nav_ids
         assert "nav:basic-config" not in nav_ids
         assert "nav:home" in nav_ids
 

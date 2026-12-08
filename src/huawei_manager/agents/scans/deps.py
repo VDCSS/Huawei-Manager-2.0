@@ -1,178 +1,188 @@
-"""Agente: verifica imports × dependências declaradas no pyproject.toml."""
+"""Agente: imports reais × dependências declaradas no pyproject.toml.
+
+Usa ``sys.stdlib_module_names`` e ``tomllib`` (sem listas hardcoded) e cobre
+dependências opcionais (``[project.optional-dependencies]``) e grupos
+(``[dependency-groups]``). Imports relativos são locais por definição.
+"""
 
 from __future__ import annotations
 
 import ast
 import logging
 import re
+import sys
+import tomllib
 from pathlib import Path
+from typing import cast
 
-from huawei_manager.agents import AgentItem, AgentResult
+from huawei_manager.agents import AgentFinding, AgentResult
 
 log = logging.getLogger("huawei.agents.deps")
 
-STDLIB_MODULES: set[str] = {
-    "abc", "argparse", "ast", "asyncio", "atexit", "base64", "collections", "concurrent", "contextlib",
-    "copy", "csv", "dataclasses", "datetime", "decimal", "difflib", "enum", "functools",
-    "__future__",
-    "glob", "hashlib", "hmac", "html", "http", "importlib", "inspect", "io",
-    "itertools", "json", "linecache", "logging", "math", "multiprocessing",
-    "numbers", "operator", "os", "pathlib", "pickle", "platform", "pprint",
-    "queue", "random", "re", "secrets", "shutil", "signal", "socket", "sqlite3",
-    "statistics", "string", "struct", "subprocess", "sys", "tempfile", "textwrap",
-    "threading", "time", "tkinter", "traceback", "types", "typing",
-    "unittest", "urllib", "uuid", "warnings", "weakref", "webbrowser", "xml", "zipfile",
-}
+LOCAL_PACKAGES: frozenset[str] = frozenset({
+    "agents", "huawei_manager", "tests", "_factories", "ensure_env",
+    "setup", "src",
+})
 
-# Módulos first/third-party conhecidos que NÃO precisam estar em pyproject.toml
-KNOWN_OK: set[str] = {
-    "netmiko", "hvac", "boto3", "dotenv", "yaml", "cryptography",
-    "argon2",  # declared as argon2-cffi in pyproject.toml
-    "pytest", "ruff", "pyright",
-}
+# Pacotes de ferramentas de desenvolvimento que não são importados pelo código.
+DEV_TOOLS: frozenset[str] = frozenset({
+    "pytest", "pytest-cov", "pytest-qt", "ruff", "pyright",
+})
 
-# Módulos que são pacotes locais do projeto (não externos)
-LOCAL_PACKAGES: set[str] = {
-    "agents", "huawei_manager", "tests",
-    "_factories",  # test helper module (tests/_factories.py)
-    "ensure_env",  # script local setup/ensure_env.py (import via sys.path nos testes)
-}
+# Backports/shims de stdlib: necessários em alguns Pythons, mas não importados
+# pelo código do projeto (ex.: standard-telnetlib provê `telnetlib` para napalm).
+SHIM_PACKAGES: frozenset[str] = frozenset({"standard-telnetlib"})
 
-# Package name → módulo importável (quando diferem)
-PACKAGE_ALIASES: dict[str, str] = {
+# Nome da distribuição → módulo importável (quando diferem).
+DIST_TO_MODULE: dict[str, str] = {
     "python-dotenv": "dotenv",
     "pyyaml": "yaml",
     "argon2-cffi": "argon2",
+    "napalm-huawei-vrp": "napalm_huawei_vrp",
+    "standard-telnetlib": "telnetlib",
+    "pytest-cov": "pytest_cov",
+    "pytest-qt": "pytestqt",
+    "pyside6": "pyside6",
 }
 
+_SPEC_RE = re.compile(r"[<>=!~;\s\[]")
 
-def _collect_imports(root: Path) -> set[str]:
-    """Retorna top-level imports de todos os .py (excluindo .venv)."""
-    imports: set[str] = set()
-    for fpath in root.rglob("*.py"):
-        if ".venv" in fpath.parts or ".pytest_cache" in fpath.parts:
+
+def _normalize_dist(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _requirement_name(raw: str) -> str:
+    name = _SPEC_RE.split(raw.strip(), maxsplit=1)[0]
+    return _normalize_dist(name)
+
+
+def _module_candidates(dist: str) -> set[str]:
+    normalized = _normalize_dist(dist)
+    candidates = {normalized.replace("-", "_")}
+    alias = DIST_TO_MODULE.get(normalized)
+    if alias:
+        candidates.add(alias)
+    return candidates
+
+
+def _collect_imports(root: Path) -> dict[str, tuple[str, int]]:
+    """Top-level import → (arquivo, linha) da primeira ocorrência."""
+    imports: dict[str, tuple[str, int]] = {}
+    for base in (root / "src", root / "tests", root / "setup"):
+        if not base.is_dir():
             continue
-        try:
-            tree = ast.parse(fpath.read_text(encoding="utf-8"))
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    imports.add(alias.name.split(".")[0])
-            elif isinstance(node, ast.ImportFrom):
-                if node.module:
-                    imports.add(node.module.split(".")[0])
+        for path in base.rglob("*.py"):
+            if ".venv" in path.parts:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError):
+                continue
+            rel = str(path.relative_to(root))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        module = alias.name.split(".")[0]
+                        imports.setdefault(module, (rel, node.lineno))
+                elif isinstance(node, ast.ImportFrom):
+                    if node.level > 0 or not node.module:
+                        continue
+                    module = node.module.split(".")[0]
+                    imports.setdefault(module, (rel, node.lineno))
     return imports
 
 
-def _parse_pyproject_deps(root: Path) -> tuple[set[str], set[str]]:
-    """Retorna (deps_obrigatórias, dev_deps) do pyproject.toml via regex."""
-    runtime: set[str] = set()
-    dev: set[str] = set()
+def _as_table(value: object) -> dict[str, object]:
+    """Normaliza um valor TOML desconhecido para ``dict[str, object]``."""
+    if not isinstance(value, dict):
+        return {}
+    table = cast("dict[object, object]", value)
+    return {str(key): item for key, item in table.items()}
+
+
+def _as_str_list(value: object) -> list[str]:
+    """Normaliza um valor TOML desconhecido para lista de strings."""
+    if not isinstance(value, list):
+        return []
+    items = cast("list[object]", value)
+    return [item for item in items if isinstance(item, str)]
+
+
+def _parse_declared(root: Path) -> tuple[dict[str, str], set[str]]:
+    """Retorna (dist → origem, módulos declarados) do pyproject.toml."""
     pyproject = root / "pyproject.toml"
-    if not pyproject.exists():
-        return runtime, dev
+    declared: dict[str, str] = {}
+    if not pyproject.is_file():
+        return declared, set()
 
-    text = pyproject.read_text(encoding="utf-8")
-    section: str | None = None
-    lines = iter(text.splitlines())
+    try:
+        parsed: object = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return declared, set()
 
-    for line in lines:
-        stripped = line.strip()
+    data = _as_table(parsed)
+    project = _as_table(data.get("project"))
+    for raw in _as_str_list(project.get("dependencies")):
+        declared[_requirement_name(raw)] = "runtime"
 
-        # Deteta secção
-        m = re.match(r'^\[(project|project\.optional-dependencies)\]', stripped)
-        if m:
-            section = m.group(1)
-            continue
-        if stripped.startswith("["):
-            section = None
-            continue
+    options = _as_table(project.get("optional-dependencies"))
+    for group, entries in options.items():
+        for raw in _as_str_list(entries):
+            declared[_requirement_name(raw)] = f"optional:{group}"
 
-        if not section:
-            continue
+    for group, entries in _as_table(data.get("dependency-groups")).items():
+        for raw in _as_str_list(entries):
+            declared[_requirement_name(raw)] = f"group:{group}"
 
-        # [project] usa dependencies = [...] inline
-        if section == "project":
-            if stripped.startswith("dependencies"):
-                # Extrai todos os strings do array [...]
-                array_content = stripped.split("=", 1)[1].strip()
-                # Se o array continua em múltiplas linhas, acumula
-                if array_content.startswith("["):
-                    _buf = array_content
-                    _in_array = "]" not in _buf
-                    while _in_array:
-                        line = next(lines, None)
-                        if line is None:
-                            break
-                        _buf += " " + line.strip()
-                        _in_array = "]" not in _buf
-                    array_content = _buf
-                for raw in array_content.strip("[]").split(","):
-                    raw = raw.strip().strip('"').strip("'")
-                    if raw:
-                        pkg = re.split(r'[\[>=<!~]', raw)[0].strip()
-                        if pkg:
-                            runtime.add(pkg)
-            continue
-
-        # [project.optional-dependencies] usa [toML.table]header = ["val", ...]
-        if "=" in stripped:
-            pkg = stripped.split("=", 1)[0].strip().strip('"').strip("'")
-            # Limpa extras tipo [security] e version specifiers
-            pkg = re.split(r'[\[>=<!~]', pkg)[0].strip()
-            if not pkg:
-                continue
-            if "dev" in section:
-                dev.add(pkg)
-            else:
-                runtime.add(pkg)
-
-    return runtime, dev
+    modules: set[str] = set()
+    for dist in declared:
+        modules |= _module_candidates(dist)
+    return declared, modules
 
 
 def scan(root: Path) -> AgentResult:
-    """Cruza imports reais com dependências declaradas."""
+    """Cruza imports reais com as dependências declaradas."""
     imports = _collect_imports(root)
-    runtime, dev = _parse_pyproject_deps(root)
+    declared, declared_modules = _parse_declared(root)
+    findings: list[AgentFinding] = []
 
-    # Mapeia package names canónicos para módulos importáveis
-    declared_modules: set[str] = set()
-    for pkg in runtime | dev:
-        declared_modules.add(PACKAGE_ALIASES.get(pkg, pkg))
+    if not (root / "pyproject.toml").is_file():
+        findings.append(AgentFinding(
+            path="pyproject.toml",
+            message="pyproject.toml não encontrado",
+            severity="warning", rule_id="DEP000", category="dependencias",
+            suggestion="Crie o pyproject.toml com as dependências do projeto",
+        ))
 
-    items: list[AgentItem] = []
-
-    # Dependências não declaradas
-    missing: list[str] = []
-    for mod in sorted(imports):
-        if mod in STDLIB_MODULES or mod in KNOWN_OK or mod in LOCAL_PACKAGES:
+    stdlib = set(sys.stdlib_module_names) | set(sys.builtin_module_names) | {"__future__"}
+    for module, (path, line) in sorted(imports.items()):
+        lowered = module.lower()
+        if lowered in stdlib or lowered in LOCAL_PACKAGES:
             continue
-        if mod not in declared_modules:
-            missing.append(mod)
-
-    if missing:
-        items.append(AgentItem(
-            severity="warning", file="pyproject.toml",
-            message=f"Dependências não declaradas: {', '.join(missing)}",
-            suggestion="Adicione ao [project.dependencies] ou [project.optional-dependencies] dev",
+        if lowered in declared_modules:
+            continue
+        findings.append(AgentFinding(
+            path=path, line=line,
+            message=f"Dependência não declarada: {module}",
+            severity="warning", rule_id="DEP001", category="dependencias",
+            suggestion="Adicione ao [project.dependencies] ou a um extra dev",
         ))
 
-    # Dependências declaradas não utilizadas
-    unused: list[str] = []
-    for pkg, mod in sorted(PACKAGE_ALIASES.items()):
-        if pkg in runtime and mod not in imports:
-            unused.append(pkg)
-
-    if unused:
-        items.append(AgentItem(
-            severity="info", file="pyproject.toml",
-            message=f"Dependências não utilizadas: {', '.join(unused)}",
-            suggestion="Remova do pyproject.toml",
+    imported_lower = {m.lower() for m in imports}
+    for dist, origin in sorted(declared.items()):
+        if dist in DEV_TOOLS or dist in SHIM_PACKAGES:
+            continue
+        candidates = {m.lower() for m in _module_candidates(dist)}
+        if candidates & imported_lower:
+            continue
+        findings.append(AgentFinding(
+            path="pyproject.toml",
+            message=f"Dependência declarada mas não importada: {dist} ({origin})",
+            severity="info", rule_id="DEP002", category="dependencias",
+            suggestion="Remova a dependência ou use-a no código",
         ))
 
-    n = len(missing) + len(unused)
-    status = "warning" if missing else "ok"
+    n = len(findings)
     summary = f"{n} inconsistência(s) de dependências" if n else "Dependências OK"
-    return AgentResult(name="deps", status=status, summary=summary, items=items)
+    return AgentResult(name="deps", status="ok", summary=summary, findings=findings)

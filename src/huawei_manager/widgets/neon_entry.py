@@ -4,6 +4,8 @@
 foco em ciano). ``styled_text``/``output_text`` são os painéis de saída
 em JetBrains Mono sobre a superfície de código (``--code-bg``).
 """
+from __future__ import annotations
+
 from typing import Any
 
 from PySide6.QtWidgets import QLineEdit, QTextEdit, QWidget
