@@ -453,7 +453,12 @@ def create_default_commands(app: AppCoreProtocol) -> list[Command]:
     cmds: list[Command] = []
 
     # --- Navegação de páginas (derivada do registry de abas — Fase 0) ---
-    for td in app._tabs:
+    # RBAC: a paleta só lista abas que o papel atual pode ver. Ela é
+    # invalidada em _rebuild_for_access_change, então não fica obsoleta.
+    from huawei_manager.tabs import visible_tabs
+
+    role = getattr(app, "_access_level", "user") or "user"
+    for td in visible_tabs(app._tabs, role):
         cmds.append(Command(
             id=f"nav:{td.key}",
             label=td.label,

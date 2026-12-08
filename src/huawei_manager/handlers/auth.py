@@ -30,6 +30,8 @@ class AuthMixin:
             if resp != QMessageBox.StandardButton.Yes:
                 return
             self._access_level = "user"
+            self._username = ""
+            self._close_profile_dialog()
             self._session_tracker.set_role(Role.USER)
             self._sb.set_access_role("user")
             self._sb.disconnect()
@@ -53,10 +55,11 @@ class AuthMixin:
                 f"Tentativas excedidas. Aguarde {remaining}s e tente novamente.")
             return
 
-        def _on_result(level: str, attempts: int, locked_until: float) -> None:
+        def _on_result(level: str, username: str, attempts: int, locked_until: float) -> None:
             self._auth_overlay = None  # limpa ref p/ evitar crash ao reabrir
             if level != "user":
                 self._access_level = level
+                self._username = username
                 self._session_tracker.set_role(Role.from_string(level))
                 self._sb.set_access_role(level)
                 self._admin_attempts = 0
@@ -86,6 +89,52 @@ class AuthMixin:
         self._auth_overlay = overlay
         overlay.show()
 
+    # ══════════════════════════════════════════════════════════════════
+    #  PERFIL
+    # ══════════════════════════════════════════════════════════════════
+    def _show_profile_dialog(self: AppCoreProtocol) -> None:
+        """Abre o modal de perfil do usuário autenticado.
+
+        Sem autenticação não há perfil a exibir: delega ao login. O logout
+        continua no link "Trocar perfil" do card (``_show_auth_dialog``).
+        """
+        if self._access_level == "user":
+            self._show_auth_dialog()
+            return
+
+        existing = getattr(self, "_profile_dialog", None)
+        if existing is not None:
+            try:
+                if existing.isVisible():
+                    return
+            except RuntimeError:
+                self._profile_dialog = None
+
+        from huawei_manager.widgets.profile_dialog import ProfileDialog
+
+        dialog = ProfileDialog(
+            cast(QWidget, self.content),
+            username=getattr(self, "_username", "") or "",
+            role=self._access_level,
+            audit=self.audit_logger,
+        )
+        self._profile_dialog = dialog
+        try:
+            dialog.exec()
+        finally:
+            self._profile_dialog = None
+
+    def _close_profile_dialog(self: AppCoreProtocol) -> None:
+        """Fecha o modal de perfil, se aberto (downgrade/logout)."""
+        dialog = getattr(self, "_profile_dialog", None)
+        if dialog is None:
+            return
+        try:
+            dialog.reject()
+        except RuntimeError:
+            pass
+        self._profile_dialog = None
+
     def _rebuild_for_access_change(self: AppCoreProtocol) -> None:
         """Reconstrói as páginas após troca de nível de acesso.
 
@@ -102,6 +151,23 @@ class AuthMixin:
         updater = getattr(self, "_update_profile_labels", None)
         if callable(updater):
             updater()
+        # RBAC da sidebar + rastreio de atividade acompanham o nível novo.
+        nav_visibility = getattr(self, "_apply_nav_visibility", None)
+        if callable(nav_visibility):
+            nav_visibility()
+        activity = getattr(self, "_set_activity_tracking", None)
+        if callable(activity):
+            activity(self._access_level != "user")
+        # A Command Palette cacheia os comandos de navegação; descartá-la
+        # garante que o RBAC novo valha já na próxima abertura (Ctrl+K).
+        palette = getattr(self, "_command_palette", None)
+        if palette is not None:
+            try:
+                palette.deleteLater()
+            except RuntimeError:
+                pass
+            setattr(self, "_command_palette", None)
+            setattr(self, "_command_registry", None)
 
     def _require_access(self: AppCoreProtocol, level: str = "admin") -> bool:
         """Verifica se o nivel de acesso atual atende ao requisito.

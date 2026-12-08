@@ -77,7 +77,7 @@ from huawei_manager.device_models import Device
 from huawei_manager.device_repository import DeviceRepository
 from huawei_manager.handlers import EventHandlers
 from huawei_manager.migration import migrate_json_inventory
-from huawei_manager.sdn_controller.authz import SessionTracker
+from huawei_manager.sdn_controller.authz import SessionTracker, role_meets
 from huawei_manager.sdn_controller.core import ControllerCore
 from huawei_manager.sdn_controller.drivers.factory import driver_for
 from huawei_manager.sdn_controller.dryrun import DryRunEngine
@@ -99,6 +99,14 @@ from huawei_manager.widgets.neon_button import ActionButton, NeonButton, action_
 from huawei_manager.widgets.zoom_control import ZoomControl
 
 log = logging.getLogger("huawei_manager")
+
+#: Eventos que contam como atividade do usuário para o timeout de sessão.
+#: Só estes três tipos alimentam o rastreador; tudo mais passa intocado.
+_ACTIVITY_EVENTS: frozenset[QEvent.Type] = frozenset({
+    QEvent.Type.MouseButtonPress,
+    QEvent.Type.KeyPress,
+    QEvent.Type.Wheel,
+})
 
 
 def _preferences() -> QSettings:
@@ -201,6 +209,8 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         def _on_ctrl_shift_tab(self: AppCoreProtocol) -> None: ...
         def _on_escape(self: AppCoreProtocol) -> None: ...
         def _show_auth_dialog(self: AppCoreProtocol) -> None: ...
+        def _show_profile_dialog(self: AppCoreProtocol) -> None: ...
+        def _close_profile_dialog(self: AppCoreProtocol) -> None: ...
         def _rebuild_for_access_change(self: AppCoreProtocol) -> None: ...
         def _require_access(self: AppCoreProtocol, level: str = "admin") -> bool: ...
         def _get_selected_device(self: AppCoreProtocol) -> Device | None: ...
@@ -328,9 +338,15 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         # Factory (Gap 1): driver resolvido pelo tipo do dispositivo; no
         # boot não há device selecionado, então vale o perfil padrão (VRP).
         self._drv = driver_for(None, self._sb, self._event_queue)
-        self._session_tracker = SessionTracker(timeout_secs=300)
+        self._session_tracker = SessionTracker(
+            timeout_secs=C.SESSION_IDLE_TIMEOUT_SECS
+        )
         self._active_btn: NeonButton | None = None
         self._access_level: str = "user"
+        # Rastreio de atividade: filtro só existe enquanto a sessão é
+        # elevada; ``_last_activity_touch`` faz o throttle por monotonic.
+        self._activity_filter_installed: bool = False
+        self._last_activity_touch: float = 0.0
         self._mock_mode: bool = False
         # ``_theme`` já foi lido de QSettings no início do __init__ (linhas
         # ~161-167). Não redefinir aqui: isso descartava a preferência salva
@@ -379,7 +395,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
 
         self._session_timer = QTimer(self)
         self._session_timer.timeout.connect(self._check_session_timeout)
-        self._session_timer.start(30000)  # check every 30s
+        self._session_timer.start(C.SESSION_IDLE_CHECK_MS)  # checa o timeout
 
         self._build_layout()
         scale_all_inline_styles(C.ui_zoom())
@@ -400,6 +416,9 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
             "btn": "  CONECTAR  ",
             "disabled": False,
         }
+        # Espelho do status no topbar (pinta em _apply_conn_state).
+        self.topbar_conn_dot: QLabel | None = None
+        self.topbar_conn_lbl: QLabel | None = None
         self.status_dot = QLabel(self)
         self.status_dot.setFixedSize(6, 6)
         self.status_dot.hide()
@@ -412,8 +431,12 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._sidebar_toggle_btn: QToolButton | None = None
         self._sidebar_head_trailing_stretch: int = 1
         self._sidebar_anim: QParallelAnimationGroup | None = None
+        self._nav_buttons: dict[str, NeonButton] = {}
+        self._nav_group_widgets: dict[str, QWidget] = {}
         self._page_container: QStackedWidget | None = None
         self._auth_overlay: QWidget | None = None
+        self._profile_dialog: QWidget | None = None
+        self._username: str = ""
         self._drawer: ConfirmDrawer | None = None
         self._devices_lock = threading.Lock()
         self._devices_gen: int = 0
@@ -605,7 +628,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         hdr_layout.addWidget(crumb)
         hdr_layout.addStretch()
 
-        # ── Grupo direito (busca, conexão, tema, avatar, janela) ──────
+        # ── Grupo direito (busca, tema, zoom, status, janela) ─────────
         right = QWidget(hdr)
         right.setStyleSheet("background: transparent;")
         right_layout = QHBoxLayout(right)
@@ -647,8 +670,8 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         sb_layout.addWidget(kbd)
         right_layout.addWidget(search_box)
 
-        # Conexão vive na aba Topologia (Ciclo 2); topbar fica só com
-        # busca, zoom, tema e perfil.
+        # Conexão vive na aba Topologia (Ciclo 2); o topbar mostra o
+        # espelho do status (pill) junto de busca, zoom e tema.
         self.theme_btn = action_button(
             right, "", self._toggle_theme, C.NEON_PURP, variant="ghost")
         self.theme_btn.setIconSize(QSize(16, 16))
@@ -662,18 +685,32 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         right_layout.addWidget(self.zoom_control.slot)
         C.set_ui_zoom(self.zoom_control.zoom() / 100)
 
-        avatar = QToolButton(right)
-        avatar.setObjectName("avatar")
-        avatar.setText("HM")
-        avatar.setFixedSize(32, 32)
-        avatar.setToolTip("Perfil / login")
-        avatar.setCursor(Qt.CursorShape.PointingHandCursor)
-        avatar.clicked.connect(self._show_auth_dialog)
-        avatar.setStyleSheet(
-            f"#avatar {{ background: {C.rgba(C.NEON_CYAN, 0.09)}; color: {C.NEON_CYAN};"
-            f" font: bold 12px '{C.FONT_MONO_FAMILY}';"
-            f" border: 1px solid {C.rgba(C.NEON_CYAN, 0.34)}; border-radius: 16px; }}")
-        right_layout.addWidget(avatar)
+        # ── Status de conexão do dispositivo (substitui o avatar) ────
+        # Espelho sempre-visível do estado da conexão (o acesso ao perfil/
+        # login segue no card da sidebar e em Ctrl+Shift+A).
+        conn_pill = QFrame(right)
+        conn_pill.setObjectName("topbarConnStatus")
+        conn_pill.setFixedHeight(32)
+        conn_pill.setStyleSheet(
+            f"#topbarConnStatus {{ background: {C.BG_INPUT};"
+            f" border: 1px solid {C.BORDER_NRM}; border-radius: 16px; }}")
+        pill_layout = QHBoxLayout(conn_pill)
+        pill_layout.setContentsMargins(12, 0, 12, 0)
+        pill_layout.setSpacing(8)
+
+        conn_dot = QLabel(conn_pill)
+        conn_dot.setObjectName("topbarConnDot")
+        conn_dot.setFixedSize(8, 8)
+        pill_layout.addWidget(conn_dot)
+
+        conn_lbl = QLabel("Desconectado", conn_pill)
+        conn_lbl.setObjectName("topbarConnLbl")
+        pill_layout.addWidget(conn_lbl)
+
+        self.topbar_conn_dot = conn_dot
+        self.topbar_conn_lbl = conn_lbl
+        right_layout.addWidget(conn_pill)
+        self._apply_conn_state()
 
         hdr_layout.addWidget(right)
 
@@ -748,6 +785,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         sb_layout.addWidget(head)
 
         self._nav_buttons: dict[str, NeonButton] = {}
+        self._nav_group_widgets: dict[str, QWidget] = {}
 
         # Nav rolável (MVP .sidebar__scroll: padding 6 0 12).
         nav_scroll = QScrollArea(sb)
@@ -796,6 +834,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
                     btn.set_badge("live")
                 self._nav_buttons[td.key] = btn
                 cat_layout.addWidget(btn)
+            self._nav_group_widgets[cat_label] = cat_w
             nav_layout.addWidget(cat_w)
 
         nav_layout.addStretch()
@@ -916,6 +955,7 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         foot_layout.addWidget(user_card)
         sb_layout.addWidget(foot)
 
+        self._apply_nav_visibility()
         self._apply_sidebar_compact_ui()
 
     # ── Sidebar: recolher/expandir ───────────────────────────────────
@@ -1098,6 +1138,24 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self.status_lbl.setText(str(state["text"]))
         self.conn_btn.setText(str(state["btn"]))
         self.conn_btn.setEnabled(not bool(state["disabled"]))
+
+        # Espelho do estado no pill do topbar (substitui o avatar de perfil).
+        dot = getattr(self, "topbar_conn_dot", None)
+        lbl = getattr(self, "topbar_conn_lbl", None)
+        if isinstance(dot, QLabel):
+            dot.setStyleSheet(
+                f"background: {color};"
+                f" border: 1px solid {C.rgba(color, 0.55)};"
+                f" border-radius: 4px;")
+        if isinstance(lbl, QLabel):
+            text = str(state["text"])
+            lbl.setText(
+                lbl.fontMetrics().elidedText(
+                    text, Qt.TextElideMode.ElideRight, 170))
+            lbl.setToolTip(text)
+            lbl.setStyleSheet(
+                f"color: {color}; background: transparent; border: none;"
+                f" font: 600 11.5px '{C.FONT_UI_FAMILY}';")
 
         # Cor dos nós: azul neon para o device conectado (PR #4).
         canvas = None
@@ -1335,6 +1393,14 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
 
     # ── Navegacao ────────────────────────────────────────────────────
     def _show_page(self, key: str) -> None:
+        # Fonte única do RBAC: o min_role vem do registry (TabDef). Bloquear
+        # aqui protege Command Palette, atalhos Ctrl+* e chamadas diretas.
+        guard = tab_by_key(self._tabs, key)
+        if guard is not None and not role_meets(
+            getattr(self, "_access_level", "user") or "user", guard.min_role
+        ):
+            return
+        self._note_user_activity()
         if self._active_btn:
             self._active_btn._deactivate()
         if key not in self.pages:
@@ -1377,6 +1443,30 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         if self._current_page == key:
             self._show_page(key)
 
+    def _drop_inaccessible_pages(self) -> None:
+        """Descarta páginas montadas que o papel atual não pode mais ver.
+
+        Roda no downgrade de acesso: um widget privilegiado não pode
+        permanecer vivo em memória. Se a aba corrente caiu, volta para
+        ``topology`` (visível a todos os papéis).
+        """
+        role = getattr(self, "_access_level", "user") or "user"
+        dropped_current = False
+        for td in getattr(self, "_tabs", []):
+            if role_meets(role, td.min_role):
+                continue
+            td.module.dispose()
+            old = self.pages.pop(td.key, None)
+            if old is not None:
+                if self._page_container is not None:
+                    self._page_container.removeWidget(old)
+                old.deleteLater()
+            if self._current_page == td.key:
+                dropped_current = True
+        if dropped_current:
+            self._current_page = "topology"
+            self._show_page("topology")
+
     def _tick_clock(self) -> None:
         self.clock_lbl.setText(
             datetime.datetime.now().strftime("%Y-%m-%d  %H:%M:%S"))
@@ -1416,24 +1506,84 @@ class AppCore(NotifyMixin, QMainWindow, ThreadingMixin):
         self._rearm_adaptive_timer()
 
     # ── Perfil / login ────────────────────────────────────────────────
-    def _update_profile_labels(self) -> None:
-        """Sincroniza topbar/sidebar com o papel RBAC atual."""
+    def _apply_nav_visibility(self) -> None:
+        """Aplica o RBAC do registry (``TabDef.min_role``) à sidebar.
+
+        Fonte única: tanto os botões quanto o rótulo do grupo (quando todos
+        os itens dele ficam ocultos) derivam de ``self._tabs``.
+        """
         role = getattr(self, "_access_level", "user") or "user"
+        tabs = getattr(self, "_tabs", [])
+        nav_buttons = getattr(self, "_nav_buttons", {})
+        for td in tabs:
+            btn = nav_buttons.get(td.key)
+            if btn is not None:
+                btn.setVisible(role_meets(role, td.min_role))
+        for group, widget in getattr(self, "_nav_group_widgets", {}).items():
+            widget.setVisible(
+                any(
+                    td.group == group and role_meets(role, td.min_role)
+                    for td in tabs
+                )
+            )
+
+    def _set_activity_tracking(self, enabled: bool) -> None:
+        """Liga/desliga o filtro global de atividade do usuário.
+
+        Instalado na ``QApplication`` **apenas em sessão elevada** — no
+        perfil ``user`` não existe filtro, então o caminho comum não paga
+        nenhum custo por evento.
+        """
+        app = QApplication.instance()
+        if app is None:
+            return
+        installed = getattr(self, "_activity_filter_installed", False)
+        try:
+            if enabled and not installed:
+                app.installEventFilter(self)
+                self._activity_filter_installed = True
+            elif not enabled and installed:
+                app.removeEventFilter(self)
+                self._activity_filter_installed = False
+        except RuntimeError:
+            # QApplication já destruída (shutdown) — nada a fazer.
+            self._activity_filter_installed = False
+
+    def _note_user_activity(self) -> None:
+        """Renova o timeout da sessão, com throttle por ``monotonic``."""
+        if getattr(self, "_access_level", "user") == "user":
+            return
+        tracker = getattr(self, "_session_tracker", None)
+        if tracker is None:
+            return
+        now = time.monotonic()
+        if (now - getattr(self, "_last_activity_touch", 0.0)
+                < C.SESSION_ACTIVITY_THROTTLE_SECS):
+            return
+        self._last_activity_touch = now
+        tracker.touch()
+
+    def _update_profile_labels(self) -> None:
+        """Sincroniza topbar/sidebar com o usuário e o papel RBAC atuais."""
+        role = getattr(self, "_access_level", "user") or "user"
+        username = getattr(self, "_username", "") or "Operador"
         name = self.findChild(QLabel, "profileName")
         role_lbl = self.findChild(QLabel, "profileRole")
         if name is not None:
-            name.setText("Operador")
+            name.setText(username)
         if role_lbl is not None:
             role_lbl.setText(f"{role} · Sessão ativa")
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """O card inteiro da sidebar abre o login de perfil."""
+        """Atividade global da sessão + clique no card de perfil."""
+        if event.type() in _ACTIVITY_EVENTS:
+            self._note_user_activity()
         if (
             isinstance(watched, QWidget)
             and watched.objectName() == "userCard"
             and event.type() == QEvent.Type.MouseButtonPress
         ):
-            self._show_auth_dialog()
+            self._show_profile_dialog()
             return True
         return super().eventFilter(watched, event)
 

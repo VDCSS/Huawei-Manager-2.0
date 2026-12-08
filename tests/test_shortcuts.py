@@ -70,6 +70,70 @@ class TestPageShortcuts:
         assert "Ctrl+0" in seqs
 
 
+class TestRegistryShortcutCoherence:
+    """O atalho exibido na palette (TabDef.shortcut) é o realmente registrado.
+
+    Regressão: services/manutencao estavam invertidos no registry
+    (palette mostrava Ctrl+9 p/ Serviços enquanto o app registrava Ctrl+0)
+    e basic-config anunciava Ctrl+Shift+3 sem QShortcut correspondente.
+    """
+
+    def _boot_window(self):
+        import huawei_manager._config as cfg
+
+        if cfg._secrets is None or cfg.audit is None:
+            cfg._INITIALIZED = False
+            cfg.init()
+        from huawei_manager._app import get_app
+
+        qapp = get_app()
+        from huawei_manager.app import HuaweiRouterApp
+
+        return qapp, HuaweiRouterApp()
+
+    def test_every_tabdef_shortcut_is_registered(self):
+        from huawei_manager.tabs import build_registry
+
+        qapp, window = self._boot_window()
+        try:
+            seqs = {sc.key().toString() for sc in window.findChildren(QShortcut)}
+            for td in build_registry():
+                assert td.shortcut in seqs, (
+                    f"{td.key}: palette anuncia {td.shortcut}, "
+                    f"mas o app não registra esse atalho")
+        finally:
+            window.close()
+            qapp.processEvents()
+
+    def test_page_keys_shortcuts_match_declared(self):
+        """Ctrl+1..Ctrl+9/Ctrl+0 mapeiam para as páginas do _PAGE_KEYS."""
+        qapp, window = self._boot_window()
+        try:
+            page_shortcuts = {
+                sc.key().toString(): sc
+                for sc in window.findChildren(QShortcut)
+                if sc.key().toString().startswith("Ctrl+")
+            }
+            expected = dict(zip(
+                ("Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5",
+                 "Ctrl+6", "Ctrl+7", "Ctrl+8", "Ctrl+9", "Ctrl+0"),
+                window._PAGE_KEYS,
+            ))
+            for seq in expected:
+                assert seq in page_shortcuts, f"{seq} não registrado"
+            # Dispara cada atalho e confere a página alvo
+            from unittest.mock import patch
+
+            with patch.object(window, "_show_page") as show:
+                for seq in expected:
+                    page_shortcuts[seq].activated.emit()
+                assert [c.args[0] for c in show.call_args_list] == list(
+                    expected.values())
+        finally:
+            window.close()
+            qapp.processEvents()
+
+
 class TestZoomShortcuts:
     def test_ctrl_plus_and_equal_increase_zoom(self):
         mixin = _mixin()

@@ -38,7 +38,7 @@ class AuthOverlay(QWidget):
     def __init__(
         self,
         parent: QWidget,
-        on_result: Callable[[str, int, float], None],
+        on_result: Callable[[str, str, int, float], None],
         admin_locked_until: float = 0,
         admin_max_attempts: int = 3,
         admin_lockout_secs: int = 30,
@@ -213,7 +213,7 @@ class AuthOverlay(QWidget):
     def close_(self) -> None:
         locked = self._locked_until if time.time() < self._locked_until else 0
         if not self._lockout_handled:
-            self.on_result("user", self._attempts, locked)
+            self.on_result("user", "", self._attempts, locked)
         self.hide()
         self.deleteLater()
 
@@ -248,7 +248,7 @@ class AuthOverlay(QWidget):
             if authenticated_user is not None:
                 level = authenticated_user.role
                 self._error_lbl.hide()
-                self.on_result(level, 0, 0)
+                self.on_result(level, authenticated_user.username, 0, 0)
                 self.hide()
                 self.deleteLater()
                 return
@@ -257,11 +257,11 @@ class AuthOverlay(QWidget):
             remaining = self._max_attempts - self._attempts
             if remaining <= 0:
                 self._locked_until = time.time() + self._lockout_secs
-                self.on_result("user", 0, self._locked_until)
+                self.on_result("user", "", 0, self._locked_until)
                 self._lockout_handled = True
                 self._show_lockout()
             else:
-                self.on_result("user", self._attempts, 0)
+                self.on_result("user", "", self._attempts, 0)
                 self._error_lbl.setText(
                     "Usuário ou senha incorretos. "
                     f"{remaining} tentativa(s) restante(s).")
@@ -274,11 +274,11 @@ class AuthOverlay(QWidget):
             remaining = self._max_attempts - self._attempts
             if remaining <= 0:
                 self._locked_until = time.time() + self._lockout_secs
-                self.on_result("user", 0, self._locked_until)
+                self.on_result("user", "", 0, self._locked_until)
                 self._lockout_handled = True
                 self._show_lockout()
             else:
-                self.on_result("user", self._attempts, 0)
+                self.on_result("user", "", self._attempts, 0)
                 self._error_lbl.setText(
                     "Erro de autenticação. "
                     f"{remaining} tentativa(s) restante(s).")

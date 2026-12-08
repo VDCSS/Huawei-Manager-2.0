@@ -101,3 +101,4 @@ class TestOnManutFilterToggled:
         tab, st = _make_tab()
         tab._on_manut_filter_toggled(False, "error")
         assert st.active_filter == "all"
+

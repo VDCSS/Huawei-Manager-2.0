@@ -147,12 +147,25 @@ class TestCreateDefaultCommands:
         mock_app = MagicMock()
         mock_app._show_page = MagicMock()
         mock_app._secrets = {"host": "192.168.1.1"}
+        mock_app._access_level = "admin"
         mock_app._tabs = build_registry()
         cmds = create_default_commands(mock_app)
         nav_cmds = [c for c in cmds if c.category == "Navegação"]
         assert len(nav_cmds) == 11
         assert any(c.id == "nav:home" for c in nav_cmds)
         assert any(c.id == "nav:services" for c in nav_cmds)
+
+    def test_navigation_commands_respect_rbac(self):
+        """Paleta é fonte RBAC: user não recebe Gerência nem Config Básica."""
+        mock_app = MagicMock()
+        mock_app._show_page = MagicMock()
+        mock_app._access_level = "user"
+        mock_app._tabs = build_registry()
+        cmds = create_default_commands(mock_app)
+        nav_ids = {c.id for c in cmds if c.category == "Navegação"}
+        assert "nav:manutencao" not in nav_ids
+        assert "nav:basic-config" not in nav_ids
+        assert "nav:home" in nav_ids
 
     def test_creates_toggle_theme_command(self):
         mock_app = MagicMock()

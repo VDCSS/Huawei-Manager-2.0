@@ -360,6 +360,14 @@ LINT_SUGGESTIONS: dict[str, str] = {
     "reportMissingTypeArgument": "Tipo genérico sem argumento de tipo. Adicione `[...]`.",
 }
 
+# ─── SESSÃO / RBAC ────────────────────────────────────────────────────
+# Tempo de inatividade antes de derrubar o acesso elevado para ``user``.
+# A sessão do dispositivo (SSH) NÃO é encerrada por inatividade — só o
+# nível de acesso volta ao mínimo; o device permanece conectado.
+SESSION_IDLE_TIMEOUT_SECS = 300   # 5 min de inatividade real
+SESSION_IDLE_CHECK_MS = 30000     # cadência do QTimer que checa o timeout
+SESSION_ACTIVITY_THROTTLE_SECS = 1.0  # throttle do rastreador de atividade
+
 # ─── POLLING ADAPTATIVO ───────────────────────────────────────────────
 # Dispositivos estáveis são pollados com menos frequência, instáveis com
 # mais (15s → 300s). Feature flag HW_ADAPTIVE_POLLING default OFF.

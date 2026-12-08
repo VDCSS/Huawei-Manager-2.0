@@ -21,7 +21,11 @@ def _make_app_mixin(**attrs) -> AppStateMixin:
         _sb=MagicMock(),
         _mock_mode=False,
         _watcher=MagicMock(),
+        _username="admin",
+        _close_profile_dialog=MagicMock(),
         _rebuild_page=MagicMock(),
+        _drop_inaccessible_pages=MagicMock(),
+        _rebuild_for_access_change=MagicMock(),
         _set_status=MagicMock(),
         status_dot=MagicMock(),
         status_lbl=MagicMock(),
@@ -54,6 +58,7 @@ class TestSessionTimeoutNotifies:
     def test_timeout_sets_amber_status(self):
         mixin = _make_app_mixin(_access_level="admin")
         mixin._session_tracker.current_role = Role.USER
+        mixin._sb.is_alive.return_value = False
 
         mixin._check_session_timeout()
 
@@ -69,8 +74,31 @@ class TestSessionTimeoutNotifies:
 
         mixin._sb.set_access_role.assert_called_once_with("user")
         mixin._watcher.stop.assert_called_once()
-        mixin._rebuild_page.assert_called_once_with("topology")
+        mixin._close_profile_dialog.assert_called_once()
+        assert mixin._username == ""
+        mixin._drop_inaccessible_pages.assert_called_once()
+        mixin._rebuild_for_access_change.assert_called_once()
         assert mixin._mock_mode is False
+
+    def test_timeout_does_not_disconnect_device(self):
+        """Requisito: inatividade derruba só o acesso, nunca o device."""
+        mixin = _make_app_mixin(_access_level="admin")
+        mixin._session_tracker.current_role = Role.USER
+
+        mixin._check_session_timeout()
+
+        mixin._sb.disconnect.assert_not_called()
+
+    def test_timeout_keeps_connection_status_when_alive(self):
+        """Device conectado preserva o indicador — nada de 'Sessão expirada'."""
+        mixin = _make_app_mixin(_access_level="admin")
+        mixin._session_tracker.current_role = Role.USER
+        mixin._sb.is_alive.return_value = True
+
+        mixin._check_session_timeout()
+
+        mixin._set_status.assert_not_called()
+        mixin._sb.disconnect.assert_not_called()
 
     def test_no_timeout_keeps_session(self):
         mixin = _make_app_mixin(_access_level="admin")

@@ -225,7 +225,8 @@ class TestTopologyBarResize:
 
         tab = TopologyTab()
         # role=tecnico habilita "Cadastrar Dispositivo"; o antigo botão
-        # "Acesso / Sair (Tecnico)" foi movido para o perfil do topbar.
+        # "Acesso / Sair (Tecnico)" saiu — o acesso hoje é o card de
+        # perfil da sidebar (modal) e o atalho Ctrl+Shift+A.
         page = tab.build(replace(_fake_ctx(), role=lambda: "tecnico"))
         builder._page_container.addWidget(page)
         return tab, page

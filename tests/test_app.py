@@ -181,3 +181,115 @@ class TestBootRegression:
         finally:
             window.close()
             qapp.processEvents()
+
+
+class TestRbacVisibility:
+    """Sidebar e navegação derivam de TabDef.min_role (fonte única)."""
+
+    def test_user_hides_tecnico_and_admin_tabs(self):
+        from huawei_manager.app import AppCore
+        app = _make_app()
+        app._access_level = "user"
+        buttons = {td.key: MagicMock() for td in app._tabs}
+        app._nav_buttons = buttons
+        AppCore._apply_nav_visibility(app)
+        buttons["manutencao"].setVisible.assert_called_once_with(False)
+        buttons["basic-config"].setVisible.assert_called_once_with(False)
+        buttons["home"].setVisible.assert_called_once_with(True)
+
+    def test_tecnico_shows_gerencia_but_not_basic_config(self):
+        from huawei_manager.app import AppCore
+        app = _make_app()
+        app._access_level = "tecnico"
+        app._nav_buttons = {td.key: MagicMock() for td in app._tabs}
+        AppCore._apply_nav_visibility(app)
+        app._nav_buttons["manutencao"].setVisible.assert_called_once_with(True)
+        app._nav_buttons["basic-config"].setVisible.assert_called_once_with(False)
+
+    def test_show_page_blocks_restricted_tab(self):
+        from huawei_manager.app import AppCore
+        app = _make_app()
+        app._access_level = "user"
+        AppCore._show_page(app, "manutencao")
+        assert app._current_page == "home"
+        app._page_builders["cmd"].assert_not_called()
+
+
+class TestActivityTracking:
+    """Rastreio de atividade alimenta o SessionTracker (timeout de 5 min)."""
+
+    def _tracking_app(self, level: str):
+        from huawei_manager.app import AppCore
+        app = _make_app()
+        app._access_level = level
+        app._session_tracker = MagicMock()
+        app._last_activity_touch = 0.0
+        return app, AppCore
+
+    def test_elevated_activity_touches_tracker(self):
+        app, AppCore = self._tracking_app("admin")
+        AppCore._note_user_activity(app)
+        app._session_tracker.touch.assert_called_once()
+
+    def test_throttle_prevents_burst_touches(self):
+        app, AppCore = self._tracking_app("tecnico")
+        AppCore._note_user_activity(app)
+        AppCore._note_user_activity(app)  # mesmo instante → dentro do throttle
+        app._session_tracker.touch.assert_called_once()
+
+    def test_user_level_never_touches(self):
+        app, AppCore = self._tracking_app("user")
+        AppCore._note_user_activity(app)
+        app._session_tracker.touch.assert_not_called()
+
+    def test_activity_filter_installed_only_when_enabled(self):
+        """Filtro de atividade entra/sai da QApplication conforme a sessão.
+
+        PySide6 não expõe QObject.eventFilters(); valida o comportamento
+        enviando um KeyPress e observando se _note_user_activity rodou.
+        """
+        import huawei_manager._config as cfg
+
+        if cfg._secrets is None or cfg.audit is None:
+            cfg._INITIALIZED = False
+            cfg.init()
+        from huawei_manager._app import get_app
+
+        qapp = get_app()
+        from PySide6.QtCore import QCoreApplication, QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+
+        from huawei_manager.app import HuaweiRouterApp
+
+        def _keypress() -> QKeyEvent:
+            # QKeyEvent real (não QEvent puro): QWidget::event faz cast.
+            return QKeyEvent(
+                QEvent.Type.KeyPress,
+                Qt.Key.Key_A,
+                Qt.KeyboardModifier.NoModifier,
+            )
+
+        window = HuaweiRouterApp()
+        saved_level = window._access_level
+        try:
+            window._access_level = "admin"
+            qapp.removeEventFilter(window)  # limpa estado residual
+
+            # Filtro LIGADO → evento de atividade alimenta o tracker
+            window._set_activity_tracking(True)
+            window._last_activity_touch = 0.0
+            QCoreApplication.sendEvent(window, _keypress())
+            assert window._last_activity_touch > 0.0, (
+                "filtro ligado deveria registrar atividade")
+
+            # Filtro DESLIGADO → mesmo evento é ignorado
+            window._set_activity_tracking(False)
+            window._last_activity_touch = 0.0
+            QCoreApplication.sendEvent(window, _keypress())
+            assert window._last_activity_touch == 0.0, (
+                "filtro desligado não deveria registrar atividade")
+        finally:
+            window._set_activity_tracking(False)
+            window._access_level = saved_level
+            window.close()
+            qapp.processEvents()

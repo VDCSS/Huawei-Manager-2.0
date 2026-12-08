@@ -39,7 +39,7 @@ class TestAuthOverlayModal:
         overlay.keyPressEvent(event)
 
         # close_() deve ser chamado, que chama on_result("user", ...)
-        on_result.assert_called_with("user", 0, 0)
+        on_result.assert_called_with("user", "", 0, 0)
 
     def test_overlay_show_does_not_crash(self):
         """show() não deve crashar."""

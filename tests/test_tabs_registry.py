@@ -67,9 +67,16 @@ class TestTabByKey:
 class TestVisibleTabs:
     def test_all_visible_when_everyone_can(self) -> None:
         tabs = build_registry()
-        # basic-config é admin-only por padrão no registry:
-        assert len(visible_tabs(tabs, "user")) == 10
+        # basic-config é admin-only e manutencao (Gerência) é tecnico+:
+        assert len(visible_tabs(tabs, "user")) == 9
+        assert len(visible_tabs(tabs, "tecnico")) == 10
         assert len(visible_tabs(tabs, "admin")) == 11
+
+    def test_manutencao_is_tecnico_and_label_gerencia(self) -> None:
+        td = tab_by_key(build_registry(), "manutencao")
+        assert td is not None
+        assert td.label == "Gerência"
+        assert td.min_role == "tecnico"
 
     def test_admin_only_hidden_for_user(self) -> None:
         restricted = [replace(td, min_role="admin") for td in build_registry()]

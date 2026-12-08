@@ -20,6 +20,10 @@ def _make_mixin(**attrs) -> AuthMixin:
         _admin_attempts=0,
         _auth_overlay=None,
         _session_tracker=MagicMock(),
+        _username="",
+        _close_profile_dialog=MagicMock(),
+        _profile_dialog=None,
+        audit_logger=None,
         _mock_mode=False,
         _watcher=MagicMock(),
         _sb=MagicMock(),
@@ -122,8 +126,9 @@ class TestShowAuthDialog:
 class TestRebuildForAccessChange:
     """Troca de nível de acesso reconstrói a página ATUAL (não só topology).
 
-    Regressão: login com a aba Manutenção aberta deixava a página presa em
-    "Acesso Restrito" (o botão de auth passava a perguntar sair da sessão).
+    Regressão: login com a aba Gerência (manutencao) aberta deixava a
+    página presa em "Acesso Restrito" (o botão de auth passava a perguntar
+    sair da sessão).
     """
 
     def test_current_manutencao_rebuilt_then_topology(self):
@@ -145,7 +150,7 @@ class TestRebuildForAccessChange:
         mixin._rebuild_page.assert_called_once_with("topology")
 
     def test_login_rebuilds_current_page(self):
-        """Login com Manutenção ativa reconstrói a própria aba."""
+        """Login com a Gerência (manutencao) ativa reconstrói a própria aba."""
         if QApplication.instance() is None:
             QApplication([])
         mixin = _make_mixin(_current_page="manutencao", content=QWidget())
@@ -153,7 +158,7 @@ class TestRebuildForAccessChange:
         overlay = mixin._auth_overlay
         assert overlay is not None
 
-        overlay.on_result("tecnico", 0, 0)
+        overlay.on_result("tecnico", "admin1", 0, 0)
 
         assert mixin._access_level == "tecnico"
         assert mixin._rebuild_page.call_args_list == [
@@ -177,3 +182,64 @@ class TestRebuildForAccessChange:
             call("manutencao"),
             call("topology"),
         ]
+
+
+class TestProfile:
+    """Card do usuário → modal de perfil; username rastreado no login."""
+
+    def test_login_stores_username(self):
+        if QApplication.instance() is None:
+            QApplication([])
+        mixin = _make_mixin(_current_page="home", content=QWidget())
+        mixin._show_auth_dialog()
+        overlay = mixin._auth_overlay
+        assert overlay is not None
+
+        overlay.on_result("tecnico", "admin1", 0, 0)
+
+        assert mixin._username == "admin1"
+
+    def test_logout_clears_username(self):
+        mixin = _make_mixin(_access_level="admin", _username="admin1")
+        with (
+            patch("huawei_manager.handlers.auth.log"),
+            patch(
+                "huawei_manager.handlers.auth.QMessageBox.question",
+                return_value=QMessageBox.StandardButton.Yes,
+            ),
+        ):
+            mixin._show_auth_dialog()
+        assert mixin._username == ""
+        mixin._close_profile_dialog.assert_called_once()
+
+    def test_show_profile_dialog_without_auth_opens_login(self):
+        mixin = _make_mixin(_access_level="user")
+        mixin._show_auth_dialog = MagicMock()
+        mixin._show_profile_dialog()
+        mixin._show_auth_dialog.assert_called_once()
+
+    @patch("huawei_manager.widgets.profile_dialog.ProfileDialog")
+    def test_show_profile_dialog_admin_opens_modal(self, dialog_cls):
+        audit = MagicMock()
+        mixin = _make_mixin(
+            _access_level="admin", _username="admin1", audit_logger=audit,
+            content=MagicMock(),
+        )
+        mixin._show_profile_dialog()
+
+        dialog_cls.assert_called_once()
+        kwargs = dialog_cls.call_args.kwargs
+        assert kwargs["username"] == "admin1"
+        assert kwargs["role"] == "admin"
+        assert kwargs["audit"] is audit
+        dialog_cls.return_value.exec.assert_called_once()
+        assert mixin._profile_dialog is None
+
+    def test_close_profile_dialog_rejects_and_clears(self):
+        from huawei_manager.handlers.auth import AuthMixin
+
+        dialog = MagicMock()
+        mixin = _make_mixin(_profile_dialog=dialog)
+        AuthMixin._close_profile_dialog(mixin)
+        dialog.reject.assert_called_once()
+        assert mixin._profile_dialog is None

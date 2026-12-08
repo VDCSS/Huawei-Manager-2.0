@@ -274,15 +274,6 @@ QLabel[role="badge"] {
     font-size: 12.5px;
     font-weight: 500;
 }
-#avatar {
-    color: $cyan;
-    font-family: "JetBrains Mono", "Consolas", monospace;
-    font-size: 12px;
-    font-weight: 700;
-    background: $cyan_soft;
-    border: 1px solid $cyan_border;
-    border-radius: 16px;
-}
 #searchBox {
     background: $input;
     border: 1px solid $border;

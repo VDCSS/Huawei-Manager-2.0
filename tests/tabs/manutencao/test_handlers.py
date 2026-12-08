@@ -1,6 +1,6 @@
 """Testes do MaintenanceHandlers (tabs/manutencao/handlers.py).
 
-Cobrem o handler injetado da aba Manutenção (Fase 1): RBAC via
+Cobrem o handler injetado da aba Gerência (manutencao, Fase 1): RBAC via
 ctx.require_access, montagem dos comandos make/install.sh, streaming com
 cancelamento cooperativo/timeout e a publicação dos agentes no snapshot
 global (ctx.set_watcher_results). Sem Qt: estado e ctx são fakes.
@@ -197,3 +197,4 @@ class TestCancelAndClear:
         handlers, state, _display, _ctx = _make()
         handlers.cancel_and_clear()
         state.output.setPlainText.assert_called_once_with("")
+

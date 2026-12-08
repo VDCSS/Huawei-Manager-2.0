@@ -152,8 +152,13 @@ class UserRepository:
 
         updates: dict[str, object] = {}
         if username is not None:
-            updates["username"] = username
+            clean = username.strip()
+            if not clean:
+                raise ValueError("Username is required")
+            updates["username"] = clean
         if password is not None:
+            if not password:
+                raise ValueError("Password is required")
             updates["password"] = _hash_password(password)
         if role is not None:
             try:
