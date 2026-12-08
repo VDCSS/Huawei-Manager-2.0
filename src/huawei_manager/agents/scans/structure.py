@@ -43,7 +43,6 @@ REQUIRED_FILES: tuple[str, ...] = (
     "Makefile",
     "setup/install.sh",
     "README.md",
-    "AGENTS.md",
 )
 
 
