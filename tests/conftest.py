@@ -28,6 +28,7 @@ def _sandbox_db_dir(tmp_path_factory):
     sandbox = tmp_path_factory.mktemp("huawei_manager_db")
     os.environ["HW_DATA_DIR"] = str(sandbox)
     os.environ["HUAWEI_MANAGER_DIR"] = str(sandbox)
+    os.environ["HUAWEI_AGENTS_BASELINE"] = str(sandbox / "agents-baseline.json")
     yield
     # Mantém o diretório após os testes para permitir inspeção de falhas.
 
@@ -60,7 +61,7 @@ if not HAS_PYSIDE6:
         "tabs/services/test_napalm.py",
         "tabs/services/test_page.py",
         "tabs/topology/test_page.py",
-        "tabs/manutencao/test_handlers.py", "tabs/manutencao/test_page.py",
+        "tabs/gerencia/test_handlers.py", "tabs/gerencia/test_page.py",
     ]
 else:
     collect_ignore = []

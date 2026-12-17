@@ -23,17 +23,27 @@ def _boot():
 
 
 class TestProfileWidgets:
-    def test_topbar_avatar_is_clickable_profile_button(self):
+    def test_topbar_shows_connection_status_instead_of_avatar(self):
+        """O avatar de perfil saiu do topbar; agora é o pill de conexão."""
         from huawei_manager.app import HuaweiRouterApp
 
         qapp = _boot()
         window = HuaweiRouterApp()
         try:
-            avatar = window.findChild(QToolButton, "avatar")
-            assert avatar is not None
-            with patch.object(window, "_show_auth_dialog") as show:
-                avatar.click()
-            show.assert_called_once_with()
+            assert window.findChild(QToolButton, "avatar") is None
+            dot = window.findChild(QLabel, "topbarConnDot")
+            lbl = window.findChild(QLabel, "topbarConnLbl")
+            assert dot is not None and lbl is not None
+            # Estado inicial espelhado no pill
+            assert lbl.text() == "Desconectado"
+
+            # Mudança de estado reflete no pill via _apply_conn_state
+            window._conn_state["text"] = "Conectado"
+            window._conn_state["color"] = "#3ddc97"
+            window._apply_conn_state()
+            assert lbl.text() == "Conectado"
+            assert "#3ddc97" in dot.styleSheet()
+            assert "#3ddc97" in lbl.styleSheet()
         finally:
             window.close()
             qapp.processEvents()

@@ -42,6 +42,10 @@ class ShortcutsMixin:
             seq = "Ctrl+0" if i == 10 else f"Ctrl+{i}"
             QShortcut(QKeySequence(seq), parent).activated.connect(
                 lambda *args, k=key: self._show_page(k))
+        # Abas fora de _PAGE_KEYS também declaram atalho no TabDef (fonte
+        # única exibida na palette) — registra o que o loop acima não cobre.
+        QShortcut(QKeySequence("Ctrl+Shift+3"), parent).activated.connect(
+            lambda: self._show_page("basic-config"))
 
     def _on_enter(self: AppCoreProtocol) -> None:
         overlay = getattr(self, "_auth_overlay", None)

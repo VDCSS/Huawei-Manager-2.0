@@ -28,7 +28,7 @@ class TestWatcherShutdown:
             w = Watcher(MagicMock(), on_update=lambda r: None)
         w._executor = MagicMock()
         w.shutdown(wait=False)
-        w._executor.shutdown.assert_called_once_with(wait=False)
+        w._executor.shutdown.assert_called_once_with(wait=False, cancel_futures=True)
 
     def test_shutdown_wait_false_does_not_block_inflight_scan(self):
         from unittest.mock import MagicMock, patch

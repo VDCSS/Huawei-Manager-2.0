@@ -58,13 +58,6 @@ SUPPORTS_ACL_NUMBER_AND_NAME = False
 _ACL_TYPE_RANGES = {"basica": (2000, 2999), "avancada": (3000, 3999)}
 #: Sufixo do comando ``acl name`` na VRP.
 _ACL_NAME_SUFFIX = {"basica": "basic", "avancada": "advance"}
-#: Campos de regra que só existem em ACL avançada.
-_ADVANCED_ONLY_RULE_FIELDS = (
-    "protocol",
-    "destination",
-    "destination_wildcard",
-    "destination_port",
-)
 #: Campos que a ACL básica **não** aceita (protocolo é apenas ignorado —
 #: a sintaxe básica não tem protocolo, mas o valor não altera a semântica).
 _BASIC_REJECTED_RULE_FIELDS = (

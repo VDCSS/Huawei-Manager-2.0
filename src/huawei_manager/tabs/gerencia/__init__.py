@@ -3,6 +3,6 @@
 Exporta o módulo construível; o :class:`~huawei_manager.tabs._contract.TabDef`
 (ícone/label/grupo/RBAC) fica no registry único ``huawei_manager.tabs``.
 """
-from huawei_manager.tabs.manutencao.page import ManutencaoTab
+from huawei_manager.tabs.gerencia.page import GerenciaTab
 
-__all__ = ["ManutencaoTab"]
+__all__ = ["GerenciaTab"]

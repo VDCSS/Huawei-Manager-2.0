@@ -39,7 +39,7 @@ class TestAuthOverlayModal:
         overlay.keyPressEvent(event)
 
         # close_() deve ser chamado, que chama on_result("user", ...)
-        on_result.assert_called_with("user", 0, 0)
+        on_result.assert_called_with("user", "", 0, 0)
 
     def test_overlay_show_does_not_crash(self):
         """show() não deve crashar."""
@@ -74,7 +74,7 @@ class TestShortcutGuards:
         # Atributos necessários
         mixin._auth_overlay = None
         mixin._current_page = "cmd"
-        mixin._PAGE_KEYS = ["home", "topology", "config", "route", "arp", "info", "cmd", "backup", "manutencao", "services"]
+        mixin._PAGE_KEYS = ["home", "topology", "config", "route", "arp", "info", "cmd", "backup", "gerencia", "services"]
         mixin._run = MagicMock()
         mixin._run_cmd_safe = MagicMock()
         mixin._run_config_safe = MagicMock()

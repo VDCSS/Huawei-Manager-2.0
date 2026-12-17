@@ -22,7 +22,7 @@ from huawei_manager.tabs import _ui
 if TYPE_CHECKING:
     from huawei_manager.agents import AgentResult
     from huawei_manager.tabs._contract import TabContext
-    from huawei_manager.tabs.manutencao.state import ManutencaoState
+    from huawei_manager.tabs.gerencia.state import GerenciaState
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ class MaintenanceHandlers:
     def __init__(
         self,
         ctx: TabContext,
-        state: ManutencaoState,
+        state: GerenciaState,
         display: Callable[[Sequence[AgentResult]], None],
     ) -> None:
         self._ctx = ctx
@@ -80,16 +80,40 @@ class MaintenanceHandlers:
         if not self._ctx.require_access("tecnico"):
             return
 
+        if self._ctx.watcher.is_scanning:
+            _ui.write(self._state.output,
+                      "Varredura automática em andamento — aguarde.",
+                      self._ctx.dispatch)
+            return
+
+        from huawei_manager.agents.baseline import (
+            load_fingerprints,
+            load_fingerprints_by_agent,
+            mark_new,
+            save_baseline,
+        )
         from huawei_manager.agents.runner import run_all
 
-        _ui.loading(self._state.output, "Varrendo projeto com agentes...",
+        profile = self._state.active_profile or "completo"
+        _ui.loading(self._state.output, f"Varrendo projeto (perfil {profile})...",
                     self._ctx.dispatch)
 
         def target_fn() -> None:
             try:
-                results = run_all()
+                previous = load_fingerprints()
+                previous_by_agent = load_fingerprints_by_agent()
+                results = run_all(profile=profile)
+                results, _new_count, resolved_count = mark_new(
+                    results, previous, previous_by_agent=previous_by_agent,
+                )
+                save_baseline(results, profile=profile)
                 self._ctx.set_watcher_results(results)
-                self._ctx.dispatch(lambda: self._display(results))
+
+                def _show() -> None:
+                    self._state.resolved_count = resolved_count
+                    self._display(results)
+
+                self._ctx.dispatch(_show)
             except Exception as e:
                 _ui.write(self._state.output, f"Erro nos agentes: {e}",
                           self._ctx.dispatch)
@@ -210,7 +234,10 @@ class MaintenanceHandlers:
                         proc.kill()
                     except Exception:
                         pass
-                self._ctx.dispatch(
-                    lambda: setattr(self._state, "cancel_event", None))
+                def _clear_cancel() -> None:
+                    if self._state.cancel_event is cancel:
+                        self._state.cancel_event = None
+
+                self._ctx.dispatch(_clear_cancel)
 
         self._ctx.spawn_io(target_fn)

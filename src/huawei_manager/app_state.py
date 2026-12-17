@@ -62,11 +62,19 @@ class AppStateMixin:
         if new_role.value != self._access_level:
             self._access_level = new_role.value
             self._sb.set_access_role("user")
-            self._sb.disconnect()
             self._mock_mode = False
             self._watcher.stop()
-            self._rebuild_page("topology")
-            self._set_status("Sessão expirada — acesso user", C.NEON_AMBER)
+            self._username = ""
+            self._close_profile_dialog()
+            # Requisito: inatividade derruba SOMENTE o acesso elevado —
+            # a sessão SSH do device permanece aberta. (O logout manual
+            # continua desconectando em handlers/auth.py.)
+            self._drop_inaccessible_pages()
+            self._rebuild_for_access_change()
+            # Se o device segue conectado, o indicador de conexão é a
+            # verdade da UI e não pode ser sobrescrito por "Sessão expirada".
+            if not self._sb.is_alive():
+                self._set_status("Sessão expirada — acesso user", C.NEON_AMBER)
             log.info("Acesso: timeout de sessao — resetado para user")
 
     def _set_status(self: AppCoreProtocol, text: str, color: str) -> None:
@@ -89,8 +97,16 @@ class AppStateMixin:
     def _on_watcher_update(self: AppCoreProtocol,
                            results: Sequence[AgentResult]) -> None:
         self._watcher_results = tuple(results)  # snapshot (R18) — cópia imutável
-        self._dispatch(self._rebuild_manutencao_if_active)
+        self._dispatch(self._update_gerencia_if_active)
 
-    def _rebuild_manutencao_if_active(self: AppCoreProtocol) -> None:
-        if self._current_page == "manutencao":
-            self._rebuild_page("manutencao")
+    def _update_gerencia_if_active(self: AppCoreProtocol) -> None:
+        if self._current_page != "gerencia":
+            return
+        from huawei_manager.tabs import tab_by_key
+
+        td = tab_by_key(self._tabs, "gerencia")
+        module = getattr(td.module, "update_results", None) if td is not None else None
+        if callable(module):
+            module(self._watcher_results or ())
+        else:
+            self._rebuild_page("gerencia")

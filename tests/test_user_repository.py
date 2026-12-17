@@ -142,6 +142,19 @@ class TestUpdateUser:
         assert updated is not None
         assert updated.username == "admin1"
 
+    def test_empty_username_raises(self, repo, admin_user):
+        with pytest.raises(ValueError, match="Username is required"):
+            repo.update_user(admin_user.id, username="   ")
+
+    def test_empty_password_raises(self, repo, admin_user):
+        with pytest.raises(ValueError, match="Password is required"):
+            repo.update_user(admin_user.id, password="")
+
+    def test_duplicate_username_raises(self, repo, admin_user):
+        repo.create_user("outro", "pass123", role="user")
+        with pytest.raises(sqlite3.IntegrityError):
+            repo.update_user(admin_user.id, username="outro")
+
 
 # ── delete_user ──────────────────────────────────────────────────────────
 

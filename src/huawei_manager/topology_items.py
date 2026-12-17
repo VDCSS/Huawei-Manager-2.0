@@ -63,14 +63,6 @@ def _color_for(device: Device) -> str:
     return _TYPE_COLORS.get(device.type, _TYPE_COLORS["unknown"])
 
 
-def _status_color(device: Device, type_color: str) -> str:
-    return {
-        "online":  type_color,
-        "offline": C.NEON_RED,
-        "unknown": C.NEON_AMBER,
-    }.get(device.status, C.NEON_AMBER)
-
-
 def node_color(device: Device, connected_id: str | None) -> str:
     """Cor do nó: conectado > up > down. O tipo só rotula, não pinta."""
     if connected_id is not None and connected_id == device.id:
